@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#5ec8ff">
+<title>宝宝动物园</title>
+<meta name="claude:search" content="给幼儿玩的 3D 卡通小游戏，手机竖屏横屏都能玩，有动物园、海洋馆、农场、恐龙乐园、字母乐园五个场景和背景音乐。点一点小动物，它们会跳舞、叫唤、说话，喂它们爱吃的食物就能收集星星；字母乐园里 26 个动物化的英文字母会用英文和中文读出来。场景里还有小火车、气球、彩虹雨云、宝箱、风车、拖拉机、火山等很多可以点的东西，并能切换白天和夜晚。">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="宝宝动物园">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="modulepreload" href="vendor/three.module.js">
+<style>
+/* 离线版：字体和 Three.js 都在项目里，不依赖任何外网 */
+@font-face{font-family:'ZCOOL KuaiLe';src:url(vendor/zcool-kuaile.woff2) format('woff2');font-display:swap}
+/* VOICE: 温柔明亮，像一本会动的绘本，给 3 岁宝宝
+   IDEA: 三座圆形的玩具小世界（动物园、海洋馆、农场），像摆在桌上的软胶玩具
+   PICTURE: 全屏 3D 场景就是画面，按钮像贴纸
+   COLOUR and TYPE: 天蓝 + 草绿为底，糖果色点缀；ZCOOL KuaiLe 圆润字
+   LAYOUT: 顶部星星贴纸栏；底部中间换场景；右下昼夜/音乐/声音；看动物时左右大箭头 + 左下回家键 */
+:root{--ink:#3b2b2b;--sun:#ffd23f;--sunD:#d79a00}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#aee6ff;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+  font-family:'ZCOOL KuaiLe','PingFang SC','Microsoft YaHei',sans-serif;color:var(--ink)}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#loading,#wipe{position:fixed;inset:0;z-index:9;transition:opacity .45s}
+#loading{display:grid;place-items:center;align-content:center;gap:18px;background:linear-gradient(#5ec8ff,#e9fbff);font-size:30px}
+#loading.off{opacity:0;pointer-events:none}
+#loading i{width:64px;height:64px;border-radius:50%;background:var(--sun);box-shadow:0 0 0 10px #fff6;animation:b .8s ease-in-out infinite alternate}
+@keyframes b{to{transform:translateY(-16px) scale(1.05)}}
+#wipe{opacity:0;pointer-events:none;background:
+  radial-gradient(circle at 20% 30%,#fff 0 14%,transparent 15%),radial-gradient(circle at 75% 25%,#fff 0 18%,transparent 19%),
+  radial-gradient(circle at 50% 60%,#fff 0 24%,transparent 25%),radial-gradient(circle at 15% 80%,#fff 0 16%,transparent 17%),
+  radial-gradient(circle at 85% 78%,#fff 0 17%,transparent 18%),#bfeaff}
+#wipe.on{opacity:1;pointer-events:auto}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+#bar{position:fixed;top:calc(env(safe-area-inset-top) + 10px);left:50%;transform:translateX(-50%);display:flex;gap:6px;padding:6px 8px;
+  background:#ffffffc8;border-radius:999px;box-shadow:0 4px 0 #3b2b2b22;z-index:2}
+.slot{--s:min(46px,calc((100vw - 40px) / var(--n,8) - 8px));width:var(--s);height:var(--s);border-radius:50%;border:3px solid #fff;padding:0;background:#cfe center/cover;
+  position:relative;filter:saturate(.35) brightness(1.08);transition:filter .4s,border-color .4s}
+#bar.many{max-width:calc(100vw - 24px);overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none;touch-action:pan-x;justify-content:flex-start;border-radius:30px;padding:6px 10px 8px}
+#bar.many::-webkit-scrollbar{display:none}
+#bar.many .slot{--s:42px;flex:none}
+.slot.on{filter:none;border-color:var(--sun);box-shadow:0 0 0 2px var(--sunD)}
+.slot svg{position:absolute;right:-7px;bottom:-7px;width:58%;fill:var(--sun);stroke:var(--sunD);stroke-width:1.6;transform:scale(0) rotate(-90deg);transition:transform .5s cubic-bezier(.3,1.9,.5,1)}
+.slot.on svg{transform:scale(1) rotate(0)}
+.btn{position:fixed;z-index:2;border-radius:50%;border:4px solid #fff;background:var(--c,#ff8a3d);box-shadow:0 6px 0 #3b2b2b33;display:grid;place-items:center;padding:0;transition:transform .12s,opacity .35s}
+.btn:active{transform:translateY(4px) scale(.95)}
+.btn svg{width:58%;height:58%;fill:none;stroke:#fff;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+#home{--c:#ff7a59;width:76px;height:76px;left:calc(env(safe-area-inset-left) + 18px);bottom:calc(env(safe-area-inset-bottom) + 18px)}
+#snd,#mus{width:48px;height:48px;right:calc(env(safe-area-inset-right) + 14px)}
+#snd{--c:#7c9cff;bottom:calc(env(safe-area-inset-bottom) + 18px)}
+#mus{--c:#ff8ac2;bottom:calc(env(safe-area-inset-bottom) + 76px)}
+#night{--c:#ffb627;width:58px;height:58px;right:calc(env(safe-area-inset-right) + 10px);bottom:calc(env(safe-area-inset-bottom) + 136px)}
+body.night #night{--c:#4b5bd6}
+#night .moon,body.night #night .sun{display:none}body.night #night .moon{display:block}
+.btn.off{--c:#b9b4c8}
+.btn.off .w{display:none}
+.btn.off::after{content:'';position:absolute;width:70%;height:4px;background:#fff;border-radius:2px;transform:rotate(-45deg)}
+.nav{--c:#4cc38a;width:68px;height:68px;top:50%;margin-top:-34px}
+#prev{left:calc(env(safe-area-inset-left) + 10px)}#next{right:calc(env(safe-area-inset-right) + 10px)}
+#scenes{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 16px);display:flex;gap:10px;padding:6px;background:#ffffffb0;border-radius:999px;box-shadow:0 4px 0 #3b2b2b22;transition:opacity .35s}
+.scn{width:60px;height:60px;border-radius:50%;border:4px solid #fff;padding:0;background:#cfe center/cover;transition:transform .2s}
+.scn.on{border-color:var(--sun);box-shadow:0 0 0 2px var(--sunD);transform:scale(1.08)}
+.scn:active{transform:scale(.92)}
+#home,.nav,#bubble{opacity:0;pointer-events:none}
+body.focus #home,body.focus .nav,body.focus #bubble{opacity:1;pointer-events:auto}
+body.focus #scenes,body.focus #night,body.focus #mus{opacity:0;pointer-events:none}
+#bubble{position:fixed;z-index:2;top:calc(env(safe-area-inset-top) + 80px);left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  padding:6px 22px 6px 6px;background:#fff;border-radius:999px;box-shadow:0 5px 0 #3b2b2b22;font-size:30px;white-space:nowrap;transition:opacity .35s}
+#bubble img{width:52px;height:52px;border-radius:50%;border:3px solid var(--c,#ffd23f)}
+#bubble.pop{animation:pop .45s cubic-bezier(.3,1.8,.5,1)}
+@keyframes pop{from{scale:.4}}
+@media (max-width:420px){#bubble{font-size:24px;top:calc(env(safe-area-inset-top) + 70px)}#bubble img{width:42px;height:42px}.nav{width:56px;height:56px;margin-top:-28px}.scn{width:46px;height:46px}#scenes{gap:8px;left:calc(env(safe-area-inset-left) + 10px);transform:none}}
+@media (max-height:500px){#bubble{top:auto;bottom:calc(env(safe-area-inset-bottom) + 24px);font-size:24px}#bubble img{width:42px;height:42px}}
+@media (prefers-reduced-motion:reduce){#loading i,#bubble.pop{animation:none}}
+</style>
+</head>
+<body>
+<div id="loading"><i></i><span id="lt">动物园开门啦…</span></div>
+<canvas id="c"></canvas>
+<div id="bar"></div>
+<div id="bubble"><img alt=""><span></span></div>
+<div id="scenes"></div>
+<button id="prev" class="btn nav" aria-label="上一个"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button id="next" class="btn nav" aria-label="下一个"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+<button id="home" class="btn" aria-label="回到总览"><svg viewBox="0 0 24 24"><path d="M3.5 11.5L12 4l8.5 7.5M6 10v9.5h4.5V15h3v4.5H18V10"/></svg></button>
+<button id="night" class="btn" aria-label="白天和夜晚"><svg viewBox="0 0 24 24"><g class="sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g><path class="moon" d="M19 14.5A7.5 7.5 0 019.5 5a7.5 7.5 0 109.5 9.5z"/></svg></button>
+<button id="mus" class="btn" aria-label="音乐开关"><svg viewBox="0 0 24 24"><path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/></svg></button>
+<button id="snd" class="btn" aria-label="声音开关"><svg viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path class="w" d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/></svg></button>
+<div id="wipe"></div>
+<script>setTimeout(()=>{const l=document.getElementById('loading');if(!l.classList.contains('off'))document.getElementById('lt').textContent='网络有点慢，稍等一下哦…'},12000)</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<script>
+// 离线缓存：第一次打开后，所有文件存在手机里，之后没网也能玩（需要 https 或 localhost）
+if ('serviceWorker' in navigator && isSecureContext) addEventListener('load', () => { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} });
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "宝宝动物园",
+  "short_name": "宝宝动物园",
+  "description": "给 3 岁宝宝玩的 3D 卡通点点乐：动物园、海洋馆、农场、恐龙乐园、字母乐园",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#aee6ff",
+  "theme_color": "#5ec8ff",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
