@@ -94,21 +94,65 @@ if (window.speechSynthesis) { pickVoice(); speechSynthesis.onvoiceschanged = pic
  * 说一句话。opt.lang：'zh'（默认）或 'en'；opt.queue：true 时排在上一句后面，不打断。
  * 例：speak('A! A is for ant.', { lang: 'en' }); speak('小蚂蚁！', { queue: true });
  */
-let talking = 0;
+/* 妈妈的声音：voice/mom/<id>.mp3，id = FNV-1a(lang + ':' + 台词)；没有录音的台词用系统语音兜底 */
+const MOM = 'voice/mom/';
+let momIds = null;
+const momBuf = new Map();
+fetch(MOM + 'ids.json').then(r => r.ok ? r.json() : []).then(a => { momIds = new Set(a); }).catch(() => { momIds = new Set(); });
+function lineId(lang, t) {
+  let h = 0x811c9dc5;
+  for (const c of lang + ':' + t) { h ^= c.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+  return h.toString(16).padStart(8, '0');
+}
+function momBuffer(id) {
+  if (!momBuf.has(id)) momBuf.set(id, fetch(MOM + id + '.mp3').then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(b => new Promise((ok, no) => ac.decodeAudioData(b, ok, no))).catch(e => { momBuf.delete(id); throw e; }));
+  return momBuf.get(id);
+}
+audio.voiceMiss = [];   // 调试用：没有妈妈录音、走了系统语音的台词
+
+// 一条一条按顺序说；非 queue 的新台词会清空队列、打断正在说的
+let vq = [], vCur = null, vGen = 0;
 export function speak(t, opt = {}) {
-  if (audio.muted || !window.speechSynthesis) return;
+  if (audio.muted) return;
+  const lang = opt.lang === 'en' ? 'en' : 'zh';
+  if (!opt.queue) stopSpeech();
+  const id = lineId(lang, t), mom = !!(ac && momIds && momIds.has(id));
+  if (!mom) audio.voiceMiss.push(lang + ':' + t);
+  const item = { t, lang, id, mom, buf: mom ? momBuffer(id).catch(() => null) : null };
+  vq.push(item); duck(true);
+  if (!vCur) vNext();
+}
+function vNext() {
+  vCur = vq.shift() || null;
+  if (!vCur) { duck(false); return; }
+  const it = vCur, g = vGen, done = () => { if (g === vGen && vCur === it) vNext(); };
+  if (it.mom) it.buf.then(b => { if (g !== vGen || vCur !== it) return; b ? playBuf(it, b, done) : tts(it, done); });
+  else tts(it, done);
+}
+function playBuf(it, b, done) {
   try {
-    const en = opt.lang === 'en';
-    if (!opt.queue) { speechSynthesis.cancel(); talking = 0; }
-    const u = new SpeechSynthesisUtterance(t); u.lang = en ? 'en-US' : 'zh-CN';
+    const s = ac.createBufferSource(), v = ac.createGain(); v.gain.value = 1;
+    s.buffer = b; s.connect(v).connect(ac.destination); s.onended = done; it.src = s; s.start();
+  } catch (e) { tts(it, done); }
+}
+function tts(it, done) {
+  if (!window.speechSynthesis) { done(); return; }
+  try {
+    const en = it.lang === 'en', u = new SpeechSynthesisUtterance(it.t); u.lang = en ? 'en-US' : 'zh-CN';
     const v = en ? voiceEn : voice; if (v) u.voice = v;
     u.rate = en ? .8 : .92; u.pitch = 1.35;
-    talking++; duck(true); u.onend = u.onerror = () => { if (--talking <= 0) { talking = 0; duck(false); } };
-    speechSynthesis.speak(u);
-  } catch (e) {}
+    u.onend = u.onerror = done; speechSynthesis.speak(u);
+  } catch (e) { done(); }
 }
 function duck(on) { if (!ac || !musicBus || !audio.musicOn) return; musicBus.gain.setTargetAtTime(on ? .3 : .8, ac.currentTime, .15); }
-export function stopSpeech() { try { speechSynthesis.cancel(); } catch (e) {} }
+export function stopSpeech() {
+  vGen++; vq = [];
+  if (vCur && vCur.src) try { vCur.src.onended = null; vCur.src.stop(); } catch (e) {}
+  vCur = null;
+  try { window.speechSynthesis && speechSynthesis.cancel(); } catch (e) {}
+  duck(false);
+}
 
 /* ---------- 背景音乐：原创小曲，按主题循环 ---------- */
 const N = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };

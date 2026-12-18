@@ -1,16 +1,24 @@
 // 离线缓存：安装时把游戏的全部文件存进手机；之后先用缓存秒开，后台再悄悄取新版本（下次打开生效）
 // 改了游戏文件后，把 VERSION 加 1，手机就会换成新缓存
-const VERSION = 'baby-zoo-v1';
+const VERSION = 'baby-zoo-v2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'js/main.js', 'js/core.js', 'js/audio.js',
   'js/zoo.js', 'js/ocean.js', 'js/farm.js', 'js/dino.js', 'js/abc.js',
   'vendor/three.module.js', 'vendor/zcool-kuaile.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
+  'voice/mom/ids.json',
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then(async c => {
+    await c.addAll(FILES);
+    // 妈妈的语音（约 4 MB）也存进手机，断网也能听；个别没存上的，播放时再取，取不到就用系统语音
+    try {
+      const ids = await (await c.match('voice/mom/ids.json')).json();
+      await Promise.allSettled(ids.map(id => c.add('voice/mom/' + id + '.mp3')));
+    } catch (err) {}
+  }).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', e => {
