@@ -91,6 +91,7 @@ const textures = () => TX ||= {
   note: tex(x => { x.fillStyle = '#7c6cff'; x.beginPath(); x.ellipse(-10, 22, 15, 11, -.4, 0, TAU); x.moveTo(3, 20); x.rect(1, -32, 7, 52); x.rect(1, -32, 28, 9); x.stroke(); x.fill(); }),
   zzz: tex(x => { x.font = 'bold 72px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#9fb4ff'; x.strokeText('Z', 0, 0); x.fillText('Z', 0, 0); }),
   puff: tex(x => { x.fillStyle = '#ffffff'; x.strokeStyle = '#e6eef5'; x.beginPath(); for (const [cx, cy, r] of [[-16, 6, 22], [14, 6, 22], [0, -12, 24]]) { x.moveTo(cx + r, cy); x.arc(cx, cy, r, 0, TAU); } x.stroke(); x.fill(); }),
+  gas: tex(x => { x.fillStyle = '#d9e86a'; x.strokeStyle = '#b3c43f'; x.beginPath(); for (const [cx, cy, r] of [[-16, 6, 22], [14, 6, 22], [0, -12, 24]]) { x.moveTo(cx + r, cy); x.arc(cx, cy, r, 0, TAU); } x.stroke(); x.fill(); }),
   drop: tex(x => { x.fillStyle = '#5ec8ff'; x.beginPath(); x.moveTo(0, -38); x.bezierCurveTo(26, -4, 26, 30, 0, 30); x.bezierCurveTo(-26, 30, -26, -4, 0, -38); x.stroke(); x.fill(); }),
   spark: tex(x => { x.fillStyle = '#fff6a8'; starPath(x, 42, 9); x.fill(); }),
 };
@@ -103,6 +104,7 @@ const KIND = {
   note: { g: -.6, vy: [.6, 1.4], sz: [.35, .55], sp: 1.5, life: [1.2, 1.8] },
   zzz: { g: -.2, vy: [.5, .8], sz: [.3, .5], sp: .4, life: [1.6, 2.2] },
   puff: { g: -.6, vy: [.4, 1], sz: [.5, .9], sp: 1, life: [1, 1.6], grow: 1.2 },
+  gas: { g: -.3, vy: [.2, .6], sz: [.35, .6], sp: 1.2, life: [1.2, 1.8], grow: 1.4 },   // 放屁的小黄烟
   drop: { g: 12, vy: [-2, -.5], sz: [.14, .24], sp: .4, life: [.6, 1] },
 };
 const rr = ([a, b]) => a + Math.random() * (b - a);

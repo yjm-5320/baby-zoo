@@ -43,7 +43,7 @@ function portraits(Sc) {
 
 /* ---------- 界面 ---------- */
 const STAR = '<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.3 6.9.7-5.2 4.6 1.5 6.8L12 17l-6.1 3.4 1.5-6.8L2.2 9l6.9-.7z"/></svg>';
-const bar = $('#bar'), bubble = $('#bubble'), sceneBar = $('#scenes');
+const bar = $('#bar'), bubble = $('#bubble'), sceneBar = $('#scenes'), tools = $('#tools');
 function renderBar() {
   bar.classList.toggle('many', S.actors.length > 10); // 字母乐园 26 个：星星栏改成可左右滑动的一排
   bar.scrollLeft = 0;
@@ -53,6 +53,9 @@ const updateBar = () => bar.querySelectorAll('.slot').forEach((b, k) => b.classL
 function renderScenes() {
   sceneBar.innerHTML = scenes.map((s, k) => `<button class="scn${s === S ? ' on' : ''}" data-k="${k}" aria-label="${s.name}" style="background-image:url(${s.actors[0].img})"></button>`).join('');
 }
+// 特写时的互动道具按钮（场景提供 tools 才显示，比如动物园的洗澡、抛球、帽子）
+function renderTools() { tools.innerHTML = (S.tools || []).map(t => `<button class="btn tool" data-t="${t.id}" aria-label="${t.name}" style="--c:${t.c}">${t.svg}</button>`).join(''); }
+tools.onclick = e => { const b = e.target.closest('.tool'); if (b && mode === 'focus') { idle = 0; S.tool?.(b.dataset.t, cur); } };
 bar.onclick = e => { const b = e.target.closest('.slot'); if (b) focus(+b.dataset.i); };
 sceneBar.onclick = e => { const b = e.target.closest('.scn'); if (b) switchScene(scenes[+b.dataset.k]); };
 
@@ -91,7 +94,7 @@ function switchScene(N) {
   setTimeout(() => {
     S.onHome?.(); S = N; thetaS = S.theta; S.setNight?.(night);
     S.cam('overview', thetaS, 0, st.por, tPos, tLook); camPos.copy(tPos).multiplyScalar(1.6); camLook.copy(tLook);
-    renderBar(); renderScenes(); playMusic(night ? 'night' : S.music); speak(S.hello);
+    renderBar(); renderScenes(); renderTools(); playMusic(night ? 'night' : S.music); speak(S.hello);
     w.classList.remove('on'); busy = false;
   }, 500);
 }
@@ -114,15 +117,23 @@ function tap(x, y) {
 }
 const downs = new Map();
 addEventListener('pointerdown', initAudio, { capture: true });
-cv.addEventListener('pointerdown', e => { downs.set(e.pointerId, { x: e.clientX, y: e.clientY, lx: e.clientX }); idle = 0; });
+cv.addEventListener('pointerdown', e => { downs.set(e.pointerId, { x: e.clientX, y: e.clientY, lx: e.clientX, ly: e.clientY, rub: 0, rev: 0 }); idle = 0; });
 cv.addEventListener('pointermove', e => {
   const d = downs.get(e.pointerId); if (!d) return;
-  if (mode === 'overview' && downs.keys().next().value === e.pointerId) S.theta -= (e.clientX - d.lx) * .007;
-  d.lx = e.clientX;
+  const mx = e.clientX - d.lx, my = e.clientY - d.ly;
+  if (mode === 'overview' && downs.keys().next().value === e.pointerId) S.theta -= mx * .007;
+  else if (mode === 'focus' && S.rub) {   // 特写时手指在动物身上来回摸 = 挠痒痒
+    for (const [v, k] of [[mx, 'sx'], [my, 'sy']]) if (Math.abs(v) > 2) { const sg = Math.sign(v); if (d[k] && d[k] !== sg) d.rev++; d[k] = sg; }
+    const now = performance.now();
+    if (now - (d.pt || 0) > 40) { d.pt = now; const h = pick(e.clientX, e.clientY); d.on = h?.kind === 'actor' && h.o.userData.i === cur ? h.p : null; }
+    if (d.on) { const m = Math.hypot(mx, my); d.rub += m; S.rub(cur, m, d.on); }
+  }
+  d.lx = e.clientX; d.ly = e.clientY;
 });
 const up = e => {
   const d = downs.get(e.pointerId); if (!d) return; downs.delete(e.pointerId); if (e.type === 'pointercancel') return;
   const dx = e.clientX - d.x, dy = e.clientY - d.y;
+  if (d.rub > 60 && d.rev >= 2) return;   // 刚才是在挠痒痒，不算点击也不算翻页
   if (Math.hypot(dx, dy) < 16) tap(e.clientX, e.clientY);
   else if (mode === 'focus' && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) focus(cur + (dx < 0 ? 1 : -1));
 };
@@ -140,7 +151,7 @@ document.addEventListener('visibilitychange', () => suspendAudio(document.hidden
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 58 : 42; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 for (const Sc of scenes) { try { portraits(Sc); } catch (e) { console.error(e); } }
-renderBar(); renderScenes();
+renderBar(); renderScenes(); renderTools();
 let last = performance.now(), T = 0;
 function step(dt) {
   T += dt; idle += dt; const por = camera.aspect < 1, k = 1 - Math.exp(-dt * 3);

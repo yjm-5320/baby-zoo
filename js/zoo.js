@@ -1,4 +1,4 @@
-// 动物园场景：13 只动物（每只都有拿手绝活）+ 喂食；气球、果树、喷泉、小火车、蝴蝶、小雨云和彩虹、昼夜
+// 动物园场景：13 只动物（拿手绝活 + 放屁、打喷嚏等搞笑动作）+ 喂食、挠痒痒、洗泡泡澡、抛球、戴帽子；气球、果树、喷泉、小火车、蝴蝶、小雨云和彩虹、昼夜
 import { THREE, V3, PI, TAU, M, part, grp, eyes, cheeks, smile, ez, SPH, CYL, CONE, BOX, TOR, GLOW, HIT, flat,
   ease, back, seeded, skyTexture, addLights, Particles, stepActor, act, Feeder } from './core.js';
 import { sfx, speak } from './audio.js';
@@ -255,8 +255,36 @@ const ANIMALS = [
   { name: '卡皮巴拉', say: '我是卡皮巴拉，慢悠悠，不着急！', food: '橘子', pad: 0xd9e8a0, b: capybara, deco: 'spring', c: '#a87b4f', snd: 'squeak', trick: '头顶小橘子，泡泡温泉，好舒服呀！', tm: 'relax', td: 2.6, ts: 'splash' },
 ];
 const NA = ANIMALS.length;
-// 戳动物时依次做的动作：先表演拿手绝活，再翻跟头、跳三下、扑一扑……
-const MOVES = ['trick', 'jump', 'roll', 'dance', 'hop3', 'spin', 'nod', 'pounce'];
+// 戳动物时依次做的动作：先表演拿手绝活，中间穿插放屁、打喷嚏、摔屁墩这些搞笑动作
+const MOVES = ['trick', 'fart', 'jump', 'sneeze', 'flop', 'roll', 'dizzy', 'face', 'hop3', 'hiccup', 'dance', 'spin', 'pounce'];
+// 搞笑动作：时长 d、台词 line、音效 s（at 秒后播）
+const FUN = {
+  fart: { d: 2.4, line: '噗——哎呀，我放了个屁！', s: 'fart', at: .45 },
+  sneeze: { d: 1.6, line: '啊……啊……阿嚏！', s: 'sneeze', at: 0 },
+  flop: { d: 1.9, line: '哎哟，摔了个屁墩儿！', s: 'boing', at: 0 },
+  dizzy: { d: 2.6, line: '转呀转，头好晕呀！', s: 'whoosh', at: 0 },
+  face: { d: 2.2, line: '略略略，做个鬼脸！', s: 'giggle', at: .2 },
+  hiccup: { d: 2.2, line: '嗝！嗝！我打嗝啦！', s: null },
+};
+// 帽子：0 不戴，依次换皇冠、生日帽、草帽、墨镜
+const HATS = [
+  { line: '帽子摘掉啦！' },
+  { line: '戴上小皇冠，我是小国王！', b: g => {
+    part(g, CYL, 0xffd23f, [.24, .14, .24], [0, .07, 0], 0, { t: .015 });
+    for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; part(g, CONE, 0xffd23f, [.06, .16, .06], [Math.sin(a) * .2, .21, Math.cos(a) * .2], 0, { t: .012 }); part(g, SPH, 0xffe680, [.035, .035, .035], [Math.sin(a) * .2, .3, Math.cos(a) * .2], 0, flat); }
+    part(g, SPH, 0xff4d6d, [.05, .05, .025], [0, .07, .24], 0, flat);
+  } },
+  { line: '戴上生日帽，祝我生日快乐！', b: g => {
+    g.rotation.z = .25; part(g, CONE, 0xff6f91, [.2, .5, .2], [0, .25, 0], 0, { t: .015 });
+    part(g, CYL, 0xffd23f, [.155, .035, .155], [0, .12, 0], 0, flat); part(g, CYL, 0x6ec6ff, [.085, .035, .085], [0, .3, 0], 0, flat);
+    part(g, SPH, 0xffffff, [.075, .075, .075], [0, .52, 0], 0, { t: .012 });
+  } },
+  { line: '戴上大草帽，去晒太阳啦！', b: g => {
+    part(g, CYL, 0xf2d27a, [.46, .03, .46], [0, .02, 0], 0, { t: .015 }); part(g, CYL, 0xf2d27a, [.24, .2, .24], [0, .12, 0], 0, { t: .015 });
+    part(g, CYL, 0xff6f91, [.245, .06, .245], [0, .06, 0], 0, flat); part(g, SPH, 0xffffff, [.06, .06, .03], [.17, .07, .17], 0, flat);
+  } },
+  { line: '戴上墨镜，酷不酷？', glasses: true },
+];
 
 export default function createZoo(ctx) {
   const scene = new THREE.Scene(), fx = new Particles(scene), picks = [], rnd = seeded(11);
@@ -314,6 +342,17 @@ export default function createZoo(ctx) {
     const a = grp(root, 0, .22, 0), r = d.b(a);
     return { ...d, ...r, i, ang, dir, root, a, pokes: 0, wake: 0, zt: rnd() * 3 };
   });
+
+  const _box = new THREE.Box3();
+  for (const an of actors) {
+    const ry = an.root.rotation.y; an.root.rotation.y = 0; an.root.updateMatrixWorld(true);
+    _box.setFromObject(an.a); an.box = _box.clone().translate(an.root.position.clone().negate());   // 以场地为原点、动物朝 +z 的包围盒
+    an.root.rotation.y = ry; an.root.updateMatrixWorld(true);
+    const h = an.head, c0 = h.children.find(o => o.isMesh), [mx, my, mz] = an.mouth;
+    an.hTop = an.hatY ?? c0.position.y + c0.scale.y * .88; an.hW = c0.scale.x; an.hZ = c0.position.z;
+    an.tongue = part(h, SPH, 0xff7a9a, [.075, .035, .1], [mx, my - .02, mz + .03], [.5, 0, 0], { t: .012 }); an.tongue.visible = false;
+    an.hatG = grp(h); an.hatK = 0; an.hatT = 1; an.tk = 0; an.tkCool = 0; an.tkSay = 0;
+  }
 
   // 中央喷泉
   const ftn = grp(scene); ftn.userData.kind = 'fountain'; picks.push(ftn);
@@ -412,8 +451,10 @@ export default function createZoo(ctx) {
 
   // 动物园自己的动作（通用的 jump/spin/dance/shake/eat 在 core.js 的 stepActor 里）
   const DUR = { roll: 1.3, hop3: 1.5, nod: 1.2, pounce: 1.3 };
+  const rearPos = an => { const s = Math.random() < .5 ? -1 : 1; return an.root.localToWorld(new V3(s * (an.box.max.x * .8 + Math.random() * .5), (an.box.min.y + an.box.max.y) * .4, an.box.min.z + .35 + Math.random() * .3)); };   // 屁股两侧冒烟，正面镜头也看得到
+  const mouthPos = an => an.head.localToWorld(new V3(...an.mouth));
   function moveFx(an, dt, T) {
-    const A = an.act, a = an.a; a.rotation.x = 0; a.position.z = 0;
+    const A = an.act, a = an.a; a.rotation.x = 0; a.position.z = 0; an.head.rotation.y = 0; an.tongue.visible = false;
     if (!A) return;
     const u = Math.min(1, A.t / A.dur), ty = A.type === 'trick' ? an.tm : A.type;
     if (ty === 'roll') { a.position.y = an.base + 5 * u * (1 - u); a.rotation.x = ease(u) * TAU; }
@@ -431,8 +472,133 @@ export default function createZoo(ctx) {
       a.position.y = an.base - Math.min(1, Math.sin(u * PI) * 2) * .12;
       if (Math.random() < dt * 10) fx.burst(an.root.localToWorld(new V3((Math.random() - .5) * 1.6, .9, (Math.random() - .5) * 1.4)), 'bubble', 1, .3);
     }
+    else if (ty === 'fart') {
+      if (u < .19) { const q = 1 - Math.sin(u / .19 * PI / 2) * .12; a.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q)); an.eyes?.forEach(e => e.scale.y = .25); }   // 憋一下
+      else if (u < .42) { const v = (u - .19) / .23; a.position.y = an.base + Math.sin(v * PI) * .55; a.position.z = Math.sin(v * PI) * .6; }   // 被屁崩得往前一窜
+      else { const v = (u - .42) / .58; an.head.rotation.y = Math.sin(Math.min(1, v * 3) * PI / 2) * (v < .8 ? 1 : (1 - v) / .2); a.rotation.z = Math.sin(T * 9) * .05; }   // 回头看看：谁放的屁？
+      if (u > .19 && !A.fx) { A.fx = 1; for (let k = 0; k < 10; k++) fx.burst(rearPos(an), 'gas', 1, .5); }
+    }
+    else if (ty === 'sneeze') {
+      if (u < .6) { const v = u / .6; an.head.rotation.x = -v * .45; a.scale.y *= 1 + v * .06; an.eyes?.forEach(e => e.scale.y = 1 - v * .8); }   // 啊……啊……
+      else { const v = (u - .6) / .4; an.head.rotation.x = .4 * (1 - v); a.position.z = -Math.sin(Math.min(1, v * 2) * PI) * .45; }   // 阿嚏！
+      if (u > .6 && !A.fx) { A.fx = 1; fx.burst(mouthPos(an), 'drop', 10, 1.4); fx.burst(mouthPos(an), 'bubble', 4, 1); }
+    }
+    else if (ty === 'flop') {   // 蹦起来，一屁股坐在地上
+      if (u < .35) a.position.y = an.base + Math.sin(u / .35 * PI) * 1.3;
+      else if (u < .88) { a.rotation.x = -.55 * back(Math.min(1, (u - .35) / .08)); const q = 1 - .15 * Math.max(0, 1 - (u - .35) / .12); a.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q)); an.eyes?.forEach(e => e.scale.y = .2); }
+      else a.rotation.x = -.55 * (1 - (u - .88) / .12);
+      if (u > .36 && !A.fx) { A.fx = 1; sfx.thud(); fx.burst(headPos(an), 'spark', 8, .8); fx.burst(an.root.localToWorld(new V3(0, .2, an.box.min.z + .2)), 'puff', 3, .5); }
+    }
+    else if (ty === 'dizzy') {   // 原地转三圈，然后晕乎乎地摇晃，头上转星星
+      if (u < .4) a.rotation.y = ease(u / .4) * TAU * 3;
+      else {
+        const w = 1 - (u - .4) / .6; a.rotation.z = Math.sin(T * 7) * .22 * w; a.rotation.y = Math.sin(T * 3.5) * .3 * w; an.head.rotation.z = Math.sin(T * 7 + 1) * .3 * w;
+        an.eyes?.forEach((e, k) => e.scale.y = k ? .25 : 1.3);
+        if (Math.random() < dt * 14) { const k = T * 6; fx.burst(headPos(an).add(new V3(Math.cos(k) * .6, .15, Math.sin(k) * .6)), 'spark', 1, .1); }
+      }
+    }
+    else if (ty === 'face') {   // 吐舌头、左右晃脑袋、挤眼睛
+      const on = u > .1 && u < .9; an.tongue.visible = on;
+      if (on) { an.head.rotation.y = Math.sin(u * PI * 6) * .35; an.tongue.scale.y = .035 * (1 + Math.abs(Math.sin(T * 12)) * .4); an.eyes?.forEach((e, k) => e.scale.y = (Math.sin(u * PI * 6) > 0) === !!k ? .2 : 1.25); }
+    }
+    else if (ty === 'hiccup') {   // 每隔一会儿“嗝”地一抖
+      const k = Math.floor(u * 4), v = u * 4 - k;
+      if (v < .25) { const b = Math.sin(v / .25 * PI); a.position.y = an.base + b * .35; a.scale.set(1 - b * .06, 1 + b * .12, 1 - b * .06); an.eyes?.forEach(e => e.scale.y = 1 + b * .5); }
+      if (k > (A.fx ?? -1)) { A.fx = k; sfx.hiccup(); fx.burst(mouthPos(an), 'bubble', 1, .3); }
+    }
+    else if (ty === 'wiggle') { a.rotation.z = Math.sin(u * PI * 6) * .14; an.eyes?.forEach(e => e.scale.y = .25); an.head.rotation.y = Math.sin(u * PI * 4) * .2; }
+    else if (ty === 'rofl') {   // 被挠得笑倒在地上打滚
+      const v = u < .15 ? back(u / .15) : u > .85 ? 1 - ease((u - .85) / .15) : 1;
+      a.rotation.z = v * 1.3 + Math.sin(T * 16) * .12 * v; a.position.y = an.base + v * .25 + Math.abs(Math.sin(T * 16)) * .08 * v;
+      an.eyes?.forEach(e => e.scale.y = .2); an.tongue.visible = v > .5;
+      if (Math.random() < dt * 6) fx.burst(headPos(an), Math.random() < .5 ? 'heart' : 'note', 1, .6);
+    }
+    else if (ty === 'shake2') { a.rotation.y = Math.sin(u * PI * 14) * .5 * (1 - u * .5); a.rotation.z = Math.sin(u * PI * 14 + 1) * .12; an.eyes?.forEach(e => e.scale.y = .2); }   // 洗完澡甩水
+    else if (ty === 'header') { an.head.rotation.x = -Math.sin(u * PI) * .45; a.position.y = an.base + Math.sin(u * PI) * .22; }   // 用头顶球
     else if (ty === 'roar') a.rotation.x = -Math.sin(u * PI) * .12;
     else if (ty === 'spray' && an.spout && u > .25 && u < .9 && Math.random() < dt * 22) fx.burst(an.spout(), Math.random() < .3 ? 'bubble' : 'drop', 2, .9);
+  }
+
+  /* ---------- 互动道具 ---------- */
+  let stNow = null, ballN = 0;
+  function setHat(an) {
+    an.hatK = (an.hatK + 1) % HATS.length; const H = HATS[an.hatK], g = an.hatG;
+    while (g.children.length) g.remove(g.children[0]);
+    g.rotation.set(0, 0, 0);
+    if (H.glasses) {   // 墨镜贴在两只眼睛前面
+      g.position.set(0, 0, 0); g.userData.s = 1;
+      const [e1, e2] = an.eyes, r = Math.max(.08, (e1.children.at(-2)?.scale.x || .08) * 1.9), y = (e1.position.y + e2.position.y) / 2;
+      for (const e of an.eyes) { part(g, SPH, 0x1d1d2b, [r, r * .8, .03], [e.position.x, e.position.y, e.position.z + .05], 0, { t: .012 }); part(g, SPH, 0xffffff, [r * .25, r * .15, .01], [e.position.x - r * .35, e.position.y + r * .35, e.position.z + .085], 0, flat); }
+      const dx = Math.abs(e1.position.x - e2.position.x) - r * 1.6; if (dx > 0) part(g, CYL, 0x1d1d2b, [.018, dx, .018], [0, y + r * .2, e1.position.z + .05], [0, 0, PI / 2], flat);
+    } else if (H.b) { g.position.set(0, an.hTop, an.hZ); g.userData.s = Math.min(1.8, Math.max(.7, an.hW / .45)); H.b(g); }
+    an.hatT = 0; act(an, 'spin', 1, true); sfx[an.hatK ? 'chime' : 'pop'](); speak(H.line); fx.burst(headPos(an), 'star', 8, .6);
+  }
+  function startBath(an) {
+    if (an.bath) return;
+    const B = an.box, c = B.getCenter(new V3()), e = B.getSize(new V3()).multiplyScalar(.5), top = B.max.y + .55;
+    const sh = grp(an.root, c.x, top, c.z);   // 花洒
+    part(sh, CYL, 0xbfe3f5, [.5, .14, .5], 0, 0, { t: .02 }); part(sh, CYL, 0x7fb3d8, [.42, .02, .42], [0, -.08, 0], 0, flat);
+    part(sh, CYL, 0xbfe3f5, [.07, .8, .07], [0, .45, 0]); part(sh, SPH, 0xbfe3f5, [.11, .11, .11], [0, .86, 0]); sh.scale.setScalar(.01);
+    const foam = grp(an.a, 0, -an.a.position.y, 0), bubbles = [];   // 泡泡跟着动物一起动
+    for (let k = 0; k < 30; k++) {
+      const d = new V3(Math.random() * 2 - 1, Math.random() * 1.5 - .45, Math.random() * 2 - 1).normalize(), r = .13 + Math.random() * .15;
+      const m = part(foam, SPH, 0xf4fbff, [r, r, r], [c.x + d.x * e.x * .85, c.y + d.y * e.y * .8, c.z + d.z * e.z * .85], 0, { t: .012 }); m.scale.setScalar(.001);
+      bubbles.push({ m, r, at: .5 + k * .06 });
+    }
+    an.bath = { t: 0, sh, foam, bubbles, top, c };
+    sfx.shower(); speak('洗泡泡澡啦，搓搓搓！');
+  }
+  function stepBath(an, dt, T) {
+    const b = an.bath, t = (b.t += dt);
+    b.sh.scale.setScalar(t < 2.6 ? Math.max(.01, back(Math.min(1, t * 3))) : Math.max(.001, 1 - (t - 2.6) * 4)); b.sh.rotation.z = Math.sin(T * 3) * .08;
+    if (t > .3 && t < 2.6 && Math.random() < dt * 45) fx.burst(an.root.localToWorld(new V3(b.c.x + (Math.random() - .5) * .8, b.top - .15, b.c.z + (Math.random() - .5) * .8)), 'drop', 1, .4);
+    if (t > .6 && t < 2.5 && !an.act) act(an, 'wiggle', .6);
+    b.bubbles.forEach((q, k) => {
+      if (t > q.at && !q.on) { q.on = 1; if (k % 3 === 0) sfx.bubble(); }
+      if (q.on && !q.gone) q.m.scale.setScalar(q.r * back(Math.min(1, (t - q.at) * 4)) * (1 + Math.sin(T * 5 + k) * .05));
+      if (t > 2.9 + k * .045 && !q.gone) { q.gone = 1; q.m.visible = false; fx.burst(q.m.getWorldPosition(new V3()), 'bubble', 1, .8); }
+    });
+    if (t > 2.8 && !b.shook) { b.shook = 1; act(an, 'shake2', 1.4, true); sfx.splash(); speak('甩一甩，干净啦！'); }
+    if (b.shook && t < 4.2 && Math.random() < dt * 30) fx.burst(an.root.localToWorld(b.c.clone()), 'drop', 2, 3);
+    if (t > 4.4) { an.root.remove(b.sh); an.a.remove(b.foam); fx.burst(headPos(an), 'spark', 12, 1); an.bath = null; }
+  }
+  const headTop = an => an.head.localToWorld(new V3(0, an.hTop * .6 + .3, an.hZ + an.hW * .8 + .25));   // 球在额头前上方弹，避开顶部的名字气泡
+  function throwBall(an) {
+    if (an.ball || !stNow) return;
+    const g = grp(scene); part(g, SPH, 0xff5a5a, [.3, .3, .3], 0, 0, { t: .02 }); part(g, SPH, 0xffffff, [.302, .302, .1], 0, 0, flat); part(g, SPH, 0x4fa3ff, [.1, .302, .302], 0, 0, flat);
+    const fw = stNow.tLook.clone().sub(stNow.tPos).normalize();
+    an.ball = { g, t: 0, ph: 'fly', from: stNow.tPos.clone().addScaledVector(fw, 2.2).add(new V3(0, -1.1, 0)), n: 0, bonk: ++ballN % 3 === 0, v: new V3() };
+    g.position.copy(an.ball.from); sfx.whoosh();
+  }
+  function stepBall(an, dt) {
+    const b = an.ball, g = b.g; b.t += dt; g.rotation.x += dt * 7; g.rotation.z += dt * 3;
+    if (b.ph === 'fly') {
+      const u = Math.min(1, b.t / .7); g.position.lerpVectors(b.from, headTop(an), u); g.position.y += Math.sin(u * PI) * 1.3;
+      if (u >= 1) {
+        b.t = 0; fx.burst(g.position, 'star', 5, .5);
+        if (b.bonk) { b.ph = 'fall'; b.v.copy(an.dir).multiplyScalar(1.8).add(new V3(0, 3.5, 0)); act(an, 'dizzy', FUN.dizzy.d, true); sfx.thud(); sfx.boing(); speak('哎哟！砸到头啦！'); }
+        else { b.ph = 'juggle'; act(an, 'header', .35, true); sfx.boing(); speak('顶顶顶，我会顶球！'); }
+      }
+    } else if (b.ph === 'juggle') {   // 用头顶三下
+      const k = b.t / .75, n = Math.floor(k); g.position.copy(headTop(an)); g.position.y += Math.sin((k - n) * PI) * .45;
+      if (n > b.n) { b.n = n; if (n >= 3) { b.ph = 'fall'; b.t = 0; b.v.copy(an.dir).multiplyScalar(2.4).add(new V3(0, 6.5, 0)); } act(an, 'header', .35, true); sfx.boing(); fx.burst(g.position, 'star', 3, .4); }
+    } else {   // 掉到地上弹几下，然后消失
+      b.v.y -= 12 * dt; g.position.addScaledVector(b.v, dt);
+      if (g.position.y < .3 && b.v.y < 0) { g.position.y = .3; b.v.y *= -.55; b.v.x *= .7; b.v.z *= .7; if (b.v.y > 1) sfx.thud(); }
+      if (b.t > 2.4) g.scale.setScalar(Math.max(.001, 1 - (b.t - 2.4) * 3));
+      if (b.t > 2.75) { scene.remove(g); fx.burst(g.position, 'spark', 8, .6); an.ball = null; }
+    }
+  }
+  function rub(i, dist, p) {
+    const an = actors[i]; an.wake = Math.max(an.wake, 5);
+    if (an.act?.type === 'rofl') return;
+    an.tk += dist;
+    if (an.tk > 2600) { an.tk = 0; act(an, 'rofl', 3.2, true); sfx.laugh(); speak('哈哈哈哈，不要挠啦，笑死我啦！'); return; }
+    if (an.tk > 120 && an.tkCool <= 0) {
+      an.tkCool = .45; sfx.giggle(); fx.burst(p, Math.random() < .5 ? 'heart' : 'note', 1, .5);
+      if (!an.act) act(an, 'wiggle', .6);
+      if (an.tkSay <= 0) { an.tkSay = 5; speak('哈哈，好痒呀！'); }
+    }
   }
 
   return {
@@ -443,6 +609,16 @@ export default function createZoo(ctx) {
       else { const an = actors[i], p = an.root.position, D = (por ? 7.6 : 5.2) + an.h * .75; pos.copy(p).addScaledVector(an.dir, D); pos.y = an.h * .7 + 1.9; look.copy(p); look.y = an.h * .5; }
     },
     homeTheta: i => actors[i].ang,
+    tools: [
+      { id: 'bath', name: '洗泡泡澡', c: '#4fb4ff', svg: '<svg viewBox="0 0 24 24"><path d="M6 10.5a6 6 0 0112 0z"/><path d="M12 4.5V2.5"/><path d="M8 14v1.5M12 14v3M16 14v1.5M10 19v1.5M14 19v1.5"/></svg>' },
+      { id: 'ball', name: '抛球', c: '#ff6b6b', svg: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c3 2.5 3 14.5 0 17"/></svg>' },
+      { id: 'hat', name: '戴帽子', c: '#b07cff', svg: '<svg viewBox="0 0 24 24"><path d="M3 17.5h18"/><path d="M7 17.5V9.5a5 3 0 0110 0v8"/><path d="M7 14h10"/></svg>' },
+    ],
+    tool(id, i) {
+      const an = actors[i]; an.wake = Math.max(an.wake, 6);
+      if (id === 'hat') setHat(an); else if (id === 'bath') startBath(an); else if (id === 'ball') throwBall(an);
+    },
+    rub,
     onFocus(i) {
       const an = actors[i]; feeder.reset(1.2);
       if (sleepy(an)) { speak(`${an.name}睡着啦，嘘——`); return; }
@@ -452,8 +628,9 @@ export default function createZoo(ctx) {
     poke(i) {
       const an = actors[i];
       if (sleepy(an)) { an.wake = 3; act(an, 'shake', .8, true); sfx.yawn(); speak('嘘，我要睡觉啦，晚安！'); return; }
-      const mv = MOVES[an.pokes % MOVES.length], tr = mv === 'trick';
-      if (!act(an, mv, tr ? an.td : DUR[mv] || 1.1)) return; an.pokes++;
+      const mv = MOVES[an.pokes % MOVES.length], tr = mv === 'trick', fn = FUN[mv];
+      if (!act(an, mv, tr ? an.td : fn ? fn.d : DUR[mv] || 1.1)) return; an.pokes++;
+      if (fn) { if (fn.s) setTimeout(() => sfx[fn.s](), fn.at * 1000); speak(fn.line); return; }
       sfx[tr ? an.ts : an.snd]?.(); speak(tr ? an.trick : an.say); fx.burst(headPos(an), tr ? 'star' : an.pokes % 2 ? 'heart' : 'note', tr ? 12 : 7, tr ? 1 : .6);
     },
     onTap({ o, p, kind }) {
@@ -484,9 +661,14 @@ export default function createZoo(ctx) {
       actors.forEach(an => { an.sleep = on; an.wake = 0; });
     },
     update(dt, T, st) {
+      stNow = st;
       for (const an of actors) {
         if (an.wake > 0) { an.wake -= dt; an.sleep = an.wake <= 0 && night; } else an.sleep = night;
         stepActor(an, dt, T); moveFx(an, dt, T);
+        an.tk = Math.max(0, an.tk - dt * 220); an.tkCool -= dt; an.tkSay -= dt;
+        if (an.hatT < 1) { an.hatT = Math.min(1, an.hatT + dt * 2.5); an.hatG.scale.setScalar((an.hatG.userData.s || 1) * Math.max(.01, back(an.hatT))); }
+        if (an.bath) stepBath(an, dt, T);
+        if (an.ball) stepBall(an, dt);
         if (an.sleep && (an.zt -= dt) < 0) { an.zt = 2.4 + Math.random(); fx.burst(headPos(an), 'zzz', 1, .3); }
       }
       feeder.update(dt, T, st, {
