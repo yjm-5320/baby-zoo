@@ -1,11 +1,11 @@
-// 动物园场景：8 只动物 + 喂食；气球、果树、喷泉、小火车、蝴蝶、小雨云和彩虹、昼夜
+// 动物园场景：12 只动物（每只都有拿手绝活）+ 喂食；气球、果树、喷泉、小火车、蝴蝶、小雨云和彩虹、昼夜
 import { THREE, V3, PI, TAU, M, part, grp, eyes, cheeks, smile, ez, SPH, CYL, CONE, BOX, TOR, GLOW, HIT, flat,
   ease, back, seeded, skyTexture, addLights, Particles, stepActor, act, Feeder } from './core.js';
 import { sfx, speak } from './audio.js';
 
 const TAIL = TOR(.28, .05, PI * 1.4), BAN = TOR(.3, .085, 2.2);
 
-/* ---------- 八只小动物 ---------- */
+/* ---------- 十二只小动物 ---------- */
 function lion(g) {
   const C = 0xf7b045, D = 0xd5692a, L = 0xffe2a6;
   for (const [x, z] of [[-.32, .42], [.32, .42], [-.32, -.42], [.32, -.42]]) part(g, CYL, C, [.15, .55, .15], [x, .28, z]);
@@ -18,7 +18,8 @@ function lion(g) {
   for (const s of [-1, 1]) { part(h, SPH, C, [.15, .15, .1], [s * .38, .4, .05]); part(h, SPH, L, [.08, .08, .06], [s * .38, .4, .12], 0, flat); }
   part(h, SPH, L, [.27, .17, .16], [0, -.17, .38]); part(h, SPH, 0x6b3a22, [.09, .065, .06], [0, -.07, .52], 0, { t: .015 });
   cheeks(h, .33, -.08, .38);
-  return { head: h, eyes: eyes(h, .19, .1, .44), tail, h: 2.1, mouth: [0, -.28, .5] };
+  return { head: h, eyes: eyes(h, .19, .1, .44), tail, h: 2.1, mouth: [0, -.28, .5],
+    extra: (T, a, u) => { const r = a && a.type === 'trick' ? Math.min(1, Math.sin(u * PI) * 1.8) : 0; h.scale.setScalar(1 + r * (.12 + Math.sin(T * 30) * .03)); if (r) h.rotation.x = -r * .45; } };
 }
 function elephant(g) {
   const C = 0xa7bed3, Pk = 0xf5b6c8;
@@ -29,7 +30,7 @@ function elephant(g) {
   const tr = grp(h, 0, -.12, .46);
   [[0, 0, 0, .2], [0, -.2, .1, .17], [0, -.38, .16, .15], [0, -.54, .2, .13], [0, -.68, .24, .12]].forEach(([x, y, z, r]) => part(tr, SPH, C, [r, r, r], [x, y, z]));
   cheeks(h, .38, -.12, .39);
-  return { head: h, eyes: eyes(h, .22, .14, .49), tail, h: 2.4, mouth: [0, -.7, .35],
+  return { head: h, eyes: eyes(h, .22, .14, .49), tail, h: 2.4, mouth: [0, -.7, .35], spout: () => tr.localToWorld(new V3(0, -.72, .28)),
     extra: (T, a, u) => { tr.rotation.x = a && a.type !== 'eat' ? -Math.sin(u * PI) * 1.5 : Math.sin(T * 1.6) * .12; } };
 }
 function giraffe(g) {
@@ -37,13 +38,16 @@ function giraffe(g) {
   for (const [x, z] of [[-.28, .42], [.28, .42], [-.28, -.42], [.28, -.42]]) { part(g, CYL, C, [.1, 1.3, .1], [x, .65, z]); part(g, SPH, K, [.12, .08, .12], [x, .04, z]); }
   part(g, SPH, C, [.55, .48, .78], [0, 1.5, 0]);
   for (const s of [-1, 1]) for (const [y, z] of [[1.6, .25], [1.45, -.2], [1.75, -.05], [1.38, .5]]) part(g, SPH, S, [.03, .11, .14], [s * ez(.78, .48, .55, z, y - 1.5), y, z], 0, flat);
-  part(g, CYL, C, [.17, 1.7, .17], [0, 2.45, .62], [.3, 0, 0]);
+  const neck = part(g, CYL, C, [.17, 1.7, .17], [0, 2.45, .62], [.3, 0, 0]);
   for (const s of [-1, 1]) for (const [y, z] of [[2.3, .57], [2.85, .74]]) part(g, SPH, S, [.03, .1, .12], [s * .165, y, z], 0, flat);
   const tail = grp(g, 0, 1.55, -.76); part(tail, CYL, C, [.03, .5, .03], [0, -.2, -.05]); part(tail, SPH, K, [.07, .12, .07], [0, -.47, -.05]);
   const h = grp(g, 0, 3.42, .92); part(h, SPH, C, [.34, .32, .42]); part(h, SPH, 0xfbe7a6, [.26, .2, .22], [0, -.1, .32]);
   for (const s of [-1, 1]) { part(h, CYL, C, [.04, .22, .04], [s * .13, .36, -.05]); part(h, SPH, K, [.07, .07, .07], [s * .13, .48, -.05]); part(h, SPH, C, [.15, .06, .08], [s * .34, .15, -.1], [0, 0, s * .4]); }
   cheeks(h, .24, -.06, .29);
-  return { head: h, eyes: eyes(h, .17, .1, .34, .085), tail, h: 3.9, mouth: [0, -.18, .52] };
+  const ax = new V3(0, Math.cos(.3), Math.sin(.3));
+  return { head: h, eyes: eyes(h, .17, .1, .34, .085), tail, h: 3.9, mouth: [0, -.18, .52],
+    extra: (T, a, u) => { const k = a && a.type === 'trick' ? Math.min(1, Math.sin(u * PI) * 1.6) * .22 : 0;
+      neck.scale.y = 1.7 * (1 + k); neck.position.set(0, 2.45, .62).addScaledVector(ax, .85 * k); h.position.set(0, 3.42, .92).addScaledVector(ax, 1.7 * k); } };
 }
 function panda(g) {
   const W = 0xfbfbf5, K = 0x2a2b33;
@@ -66,7 +70,9 @@ function monkey(g) {
   for (const s of [-1, 1]) { part(h, SPH, F, [.17, .2, .1], [s * .14, .05, .33], 0, { t: .015 }); part(h, SPH, B, [.17, .17, .07], [s * .5, .02, 0]); part(h, SPH, F, [.1, .1, .05], [s * .5, .02, .04], 0, flat); }
   part(h, SPH, F, [.28, .18, .18], [0, -.14, .3], 0, { t: .015 }); smile(h, -.2, .47);
   return { head: h, eyes: eyes(h, .14, .07, .42, .085), tail, h: 2.2, mouth: [0, -.2, .5],
-    extra: (T, a, u) => { const r = a && a.type !== 'eat' ? Math.sin(u * PI) * 2.4 : Math.sin(T * 2) * .08; arms.forEach((m, k) => m.rotation.z = (k ? 1 : -1) * (.25 + r)); } };
+    extra: (T, a, u) => {
+      if (a && a.type === 'trick') { arms.forEach((m, k) => { m.rotation.x = -1.2; m.rotation.z = (k ? -1 : 1) * (.55 + Math.sin(T * 16) * .3); }); return; }
+      const r = a && a.type !== 'eat' ? Math.sin(u * PI) * 2.4 : Math.sin(T * 2) * .08; arms.forEach((m, k) => { m.rotation.x = 0; m.rotation.z = (k ? 1 : -1) * (.25 + r); }); } };
 }
 function penguin(g) {
   const N = 0x2f4370, W = 0xffffff, O = 0xffa33a;
@@ -95,10 +101,102 @@ function hippo(g) {
   part(g, SPH, H, [.85, .62, 1], [0, .78, 0]); const tail = grp(g, 0, .85, -.98); part(tail, CYL, H, [.04, .25, .04], [0, -.08, 0]);
   const h = grp(g, 0, 1.25, .95); part(h, SPH, H, [.5, .42, .45]);
   const jaw = grp(h, 0, -.15, .1); part(jaw, SPH, Mz, [.5, .32, .38], [0, 0, .28]);
+  // 打哈欠时上嘴唇抬起来，露出下巴、嘴巴里和舌头
+  part(h, SPH, Mz, [.38, .15, .32], [0, -.33, .42], 0, { t: .015 }); part(h, SPH, 0x8a3b52, [.32, .1, .28], [0, -.22, .44], 0, flat); part(h, SPH, 0xff8fa8, [.2, .05, .18], [0, -.24, .5], 0, flat);
   for (const s of [-1, 1]) { part(h, SPH, H, [.14, .14, .12], [s * .2, .32, .15]); part(h, SPH, H, [.08, .11, .05], [s * .33, .4, -.05]); part(jaw, SPH, 0x5a3d6b, [.05, .04, .03], [s * .14, .17, .62], 0, flat); }
   smile(jaw, -.15, .62); cheeks(h, .36, -.12, .6);
   return { head: h, eyes: eyes(h, .2, .36, .25, .075), tail, h: 1.9, mouth: [0, -.25, .8],
-    extra: (T, a, u) => { jaw.rotation.x = a && a.type !== 'eat' ? Math.sin(u * PI) * .5 : 0; } };
+    extra: (T, a, u) => { const y = a && a.type === 'trick' ? Math.min(1, Math.sin(u * PI) * 1.6) : 0; jaw.rotation.x = y ? -y * .75 : a && a.type !== 'eat' ? Math.sin(u * PI) * .5 : 0; if (y) h.rotation.x = -y * .3; } };
+}
+
+function tiger(g) {
+  const C = 0xff9a3c, W = 0xfff4e6, K = 0x3a2a2a;
+  for (const [x, z] of [[-.3, .42], [.3, .42], [-.3, -.42], [.3, -.42]]) { part(g, CYL, C, [.15, .52, .15], [x, .27, z]); part(g, SPH, W, [.16, .09, .19], [x, .05, z + .05]); }
+  part(g, SPH, C, [.6, .52, .8], [0, .82, 0]);
+  // 身上的条纹：两侧竖条 + 背上横条
+  for (const z of [.4, .12, -.16, -.44]) {
+    for (const s of [-1, 1]) part(g, SPH, K, [.03, .2, .06], [s * ez(.8, .52, .6, z, .08) * .99, .9, z], [0, 0, s * .15], flat);
+    part(g, SPH, K, [.26, .03, .06], [0, .82 + .52 * Math.sqrt(1 - (z / .8) ** 2) * .99, z], 0, flat);
+  }
+  const tail = grp(g, 0, .9, -.75); part(tail, CYL, C, [.05, .6, .05], [0, .15, -.2], [-.9, 0, 0]); part(tail, SPH, K, [.09, .09, .09], [0, .38, -.46]);
+  const h = grp(g, 0, 1.38, .66); part(h, SPH, C, [.52, .48, .46]);
+  for (const s of [-1, 1]) {
+    part(h, SPH, C, [.14, .14, .09], [s * .33, .38, 0]); part(h, SPH, W, [.08, .08, .05], [s * .33, .38, .06], 0, flat);
+    part(h, SPH, K, [.03, .1, .03], [s * .12, .31, ez(.52, .48, .46, .12, .31)], [0, 0, s * .2], flat);
+    for (const y of [.08, -.08]) part(h, SPH, K, [.1, .025, .03], [s * .42, y, ez(.52, .48, .46, .42, y) + .01], [0, s * .9, 0], flat);
+  }
+  part(h, SPH, K, [.03, .12, .03], [0, .36, ez(.52, .48, .46, 0, .36)], 0, flat);
+  part(h, SPH, W, [.3, .2, .2], [0, -.15, .33]); part(h, SPH, 0xd9667a, [.08, .055, .05], [0, -.06, .51], 0, { t: .015 });
+  cheeks(h, .3, -.1, .37);
+  return { head: h, eyes: eyes(h, .18, .1, .43), tail, h: 2, mouth: [0, -.25, .45] };
+}
+function zebra(g) {
+  const W = 0xffffff, K = 0x2b2b35, Gr = 0x9a9aa6;
+  const legs = [[-.25, .45], [.25, .45], [-.25, -.45], [.25, -.45]].map(([x, z]) => { const l = grp(g, x, .95, z); part(l, CYL, W, [.11, .9, .11], [0, -.45, 0]); part(l, CYL, K, [.12, .12, .12], [0, -.88, 0]); return l; });
+  part(g, SPH, W, [.5, .45, .8], [0, 1.15, 0]);
+  for (const z of [.5, .25, 0, -.25, -.5]) {
+    for (const s of [-1, 1]) part(g, SPH, K, [.03, .3, .06], [s * ez(.8, .45, .5, z, 0) * .99, 1.15, z], [0, 0, s * .1], flat);
+    part(g, SPH, K, [.2, .03, .06], [0, 1.15 + .45 * Math.sqrt(1 - (z / .8) ** 2) * .99, z], 0, flat);
+  }
+  part(g, CYL, W, [.16, .8, .16], [0, 1.72, .78], [.5, 0, 0]);
+  for (let k = 0; k <= 5; k++) { const f = k / 5; part(g, SPH, K, [.06, .1, .07], [0, 1.37 + f * .7 + .48 * .14, .59 + f * .38 - .88 * .14], [.5, 0, 0], { t: .015 }); }
+  const tail = grp(g, 0, 1.25, -.8); part(tail, CYL, W, [.03, .5, .03], [0, -.2, -.05]); part(tail, SPH, K, [.07, .14, .07], [0, -.47, -.05]);
+  const h = grp(g, 0, 2.2, 1.05); part(h, SPH, W, [.28, .3, .3]);
+  part(h, SPH, Gr, [.2, .17, .2], [0, -.16, .3], 0, { t: .015 });
+  for (const s of [-1, 1]) {
+    part(h, CONE, W, [.07, .2, .07], [s * .14, .33, -.05], [0, 0, -s * .2]);
+    part(h, SPH, K, [.025, .02, .02], [s * .08, -.1, .53], 0, flat);
+    part(h, SPH, K, [.03, .1, .03], [s * .08, .17, ez(.28, .3, .3, .08, .17)], 0, flat);
+  }
+  part(h, SPH, K, [.05, .12, .06], [0, .3, .02], [-.3, 0, 0], { t: .015 }); smile(h, -.24, .46, 0x1d1d2b);
+  return { head: h, eyes: eyes(h, .18, .06, .21, .075), tail, h: 2.7, mouth: [0, -.25, .52],
+    extra: (T, a) => { const run = a && a.type === 'trick'; legs.forEach((l, k) => l.rotation.x = run ? Math.sin(T * 20 + (k % 3 ? PI : 0)) * .6 : 0); } };
+}
+function kangaroo(g) {
+  const C = 0xc98b5a, L = 0xf0d1a8, D = 0x6b3a22;
+  for (const s of [-1, 1]) { part(g, SPH, C, [.14, .09, .4], [s * .2, .07, .2]); part(g, SPH, C, [.24, .32, .32], [s * .25, .42, -.05]); }
+  part(g, SPH, C, [.42, .62, .38], [0, 1, 0], [-.12, 0, 0]);
+  part(g, SPH, L, [.3, .45, .2], [0, .98, .2], 0, { t: .015 });
+  const joey = grp(g, 0, .78, .3);   // 口袋里的小宝宝
+  part(joey, SPH, C, [.13, .12, .12]); for (const s of [-1, 1]) part(joey, SPH, C, [.04, .09, .03], [s * .07, .12, -.02], [0, 0, -s * .3]);
+  part(joey, SPH, D, [.03, .022, .02], [0, -.02, .12], 0, flat); eyes(joey, .05, .03, .1, .03);
+  part(g, SPH, L, [.3, .15, .15], [0, .7, .3]);   // 口袋边
+  const arms = [-1, 1].map(s => { const a = grp(g, s * .3, 1.22, .2); part(a, CYL, C, [.06, .34, .06], [0, -.15, .06], [.5, 0, 0]); part(a, SPH, C, [.07, .07, .07], [0, -.3, .15]); return a; });
+  const tail = grp(g, 0, .55, -.3); part(tail, CONE, C, [.15, 1.1, .15], [0, -.18, -.52], [-1.9, 0, 0]);
+  const h = grp(g, 0, 1.8, .1); part(h, SPH, C, [.3, .3, .3]);
+  part(h, SPH, C, [.18, .15, .24], [0, -.08, .25]); part(h, SPH, D, [.06, .045, .04], [0, -.02, .48], 0, { t: .015 });
+  for (const s of [-1, 1]) { const e = grp(h, s * .15, .3, -.05); e.rotation.z = -s * .25; part(e, SPH, C, [.08, .24, .05], [0, .1, 0]); part(e, SPH, L, [.045, .17, .02], [0, .1, .035], 0, flat); }
+  smile(h, -.16, .44); cheeks(h, .2, -.06, .25);
+  return { head: h, eyes: eyes(h, .13, .07, .27, .07), tail, h: 2.3, mouth: [0, -.12, .45],
+    extra: (T, a, u) => {
+      const t = a && a.type === 'trick', w = a && a.type !== 'eat' ? Math.sin(u * PI) : 0;
+      arms.forEach((m, k) => m.rotation.x = -w * 1.2 + (t ? Math.sin(T * 14 + k) * .3 : 0));
+      joey.position.y = .78 + (t ? Math.min(1, Math.sin(u * PI) * 2) * .2 : Math.max(0, Math.sin(T * .7)) * .03);
+    } };
+}
+function peacock(g) {
+  const B = 0x2f6fd6, G = 0x2fa86a, Gd = 0x1f7a4d, O = 0xffa33a, E = 0x1d3c8a, Y = 0xffd23f;
+  const fan = grp(g, 0, .85, -.35), N = 9;
+  const feathers = [...Array(N)].map(() => {
+    const f = grp(fan); part(f, CYL, Gd, [.015, 1.4, .015], [0, .7, 0], 0, flat);
+    part(f, SPH, G, [.17, .42, .03], [0, 1.05, 0], 0, { t: .015 });
+    part(f, SPH, Y, [.085, .1, .02], [0, 1.2, .022], 0, flat); part(f, SPH, E, [.05, .065, .02], [0, 1.2, .036], 0, flat);
+    return f;
+  });
+  for (const s of [-1, 1]) { part(g, CYL, O, [.05, .45, .05], [s * .15, .25, 0]); part(g, SPH, O, [.1, .04, .14], [s * .15, .03, .06]); part(g, SPH, 0x9b7b55, [.1, .26, .36], [s * .32, .77, -.05]); }
+  part(g, SPH, B, [.38, .42, .48], [0, .75, 0]);
+  part(g, CYL, B, [.12, .55, .12], [0, 1.2, .18], [.25, 0, 0]);
+  const h = grp(g, 0, 1.55, .28); part(h, SPH, B, [.2, .2, .22]);
+  for (const s of [-1, 1]) part(h, SPH, 0xffffff, [.04, .06, .03], [s * .12, .05, .14], [0, s * .6, 0], flat);
+  part(h, CONE, 0xf2c46a, [.05, .14, .05], [0, -.03, .26], [PI / 2, 0, 0], { t: .015 });
+  for (const k of [-1, 0, 1]) { part(h, CYL, B, [.012, .22, .012], [k * .05, .3, -.02], [0, 0, -k * .3], flat); part(h, SPH, B, [.04, .04, .04], [k * .09, .41, -.02], 0, { t: .012 }); }
+  let open = 0;
+  return { head: h, eyes: eyes(h, .1, .05, .17, .05), h: 2.1, mouth: [0, -.03, .36],
+    extra: (T, a, u) => {
+      const want = a && a.type === 'trick' && u < .88 ? 1 : 0; open += (want - open) * .12;
+      fan.rotation.x = -1.35 + open * 1.15;
+      feathers.forEach((f, k) => f.rotation.z = (k - (N - 1) / 2) / ((N - 1) / 2) * (.18 + open * 1.2) + (open > .5 ? Math.sin(T * 9 + k) * .03 : 0));
+    } };
 }
 
 /* ---------- 食物 ---------- */
@@ -111,18 +209,30 @@ const FOODS = {
   小鱼: g => { part(g, SPH, 0x58b6f0, [.32, .2, .12]); part(g, CONE, 0x58b6f0, [.14, .2, .05], [-.4, 0, 0], [0, 0, -PI / 2]); part(g, SPH, 0x1d1d2b, [.04, .04, .03], [.18, .05, .1], 0, flat); },
   胡萝卜: g => { part(g, CONE, 0xff8c2a, [.13, .55, .13], 0, [PI, 0, 0]); for (const r of [-.35, 0, .35]) part(g, SPH, 0x5cc84a, [.04, .15, .04], [r * .25, .38, 0], [0, 0, r]); },
   西瓜: g => { part(g, SPH, 0x4cb04a, [.34, .3, .34]); for (const r of [0, 1.05, 2.1]) part(g, SPH, 0x2e7d32, [.345, .302, .06], 0, [0, r, 0], flat); },
+  牛排: g => { part(g, SPH, 0xb5563a, [.36, .1, .26], 0, [0, 0, .2]); part(g, SPH, 0xffe9d6, [.37, .07, .27], [0, -.02, 0], [0, 0, .2], flat); part(g, CYL, 0xfff8ec, [.05, .3, .05], [.38, .08, 0], [0, 0, PI / 2 + .2]); part(g, SPH, 0xfff8ec, [.07, .07, .07], [.54, .11, 0]); },
+  青草: g => { for (let k = 0; k < 7; k++) { const a = (k - 3) * .22; part(g, CONE, k % 2 ? 0x5cc84a : 0x7bd05a, [.06, .6, .04], [Math.sin(a) * .25, .05, 0], [0, 0, -a]); } part(g, CYL, 0xd9a35a, [.13, .08, .13], [0, -.2, 0]); },
+  玉米: g => { part(g, SPH, 0xffd23f, [.15, .36, .15], 0, 0, { t: .02 }); for (let k = 0; k < 5; k++) for (const s of [-1, 1]) part(g, SPH, 0xffe680, [.04, .04, .02], [s * .07, -.22 + k * .11, .13], 0, flat); for (const s of [-1, 1]) part(g, SPH, 0x6fd35c, [.08, .3, .05], [s * .13, -.12, 0], [0, 0, s * .35]); },
+  葡萄: g => { for (const [x, y] of [[-.15, .15], [0, .17], [.15, .15], [-.08, 0], [.08, 0], [0, -.15], [-.18, -.01], [.18, -.01]]) part(g, SPH, 0x8e5bd6, [.1, .1, .1], [x, y, 0], 0, { t: .015 }); part(g, CYL, 0x7a4b2a, [.02, .14, .02], [0, .32, 0]); part(g, SPH, 0x5cc84a, [.12, .04, .07], [.1, .34, 0], [0, 0, -.4]); },
 };
 
+// trick：每只动物的拿手绝活（台词 + 身体动作 tm + 时长 td + 音效 ts）
 const ANIMALS = [
-  { name: '小狮子', say: '嗷呜！我是小狮子！', food: '鸡腿', pad: 0xf1d79c, b: lion, deco: 'rock', c: '#f7b045', snd: 'roar' },
-  { name: '大象', say: '我是大象，长长的鼻子！', food: '苹果', pad: 0xe9d6a6, b: elephant, deco: 'pool', c: '#a7bed3', snd: 'trumpet' },
-  { name: '长颈鹿', say: '我是长颈鹿，脖子长长！', food: '树叶', pad: 0xc4e68e, b: giraffe, deco: 'tree', c: '#f8d24c', snd: 'giggle' },
-  { name: '大熊猫', say: '我是大熊猫，圆滚滚！', food: '竹子', pad: 0xaadf8c, b: panda, deco: 'bamboo', c: '#4a4b55', snd: 'giggle' },
-  { name: '小猴子', say: '吱吱吱，我是小猴子！', food: '香蕉', pad: 0xcbe88e, b: monkey, deco: 'palm', c: '#9a6236', snd: 'monkey' },
-  { name: '小企鹅', say: '我是小企鹅，摇摇摆摆！', food: '小鱼', pad: 0xdaf3ff, b: penguin, deco: 'ice', c: '#2f4370', snd: 'squeak' },
-  { name: '小白兔', say: '我是小白兔，蹦蹦跳跳！', food: '胡萝卜', pad: 0xbde89e, b: rabbit, deco: 'carrot', c: '#ff9eb5', snd: 'boing' },
-  { name: '河马', say: '我是河马，嘴巴大大！', food: '西瓜', pad: 0xe7dba8, b: hippo, deco: 'pond', c: '#b59fdc', snd: 'yawn' },
+  { name: '小狮子', say: '嗷呜！我是小狮子！', food: '鸡腿', pad: 0xf1d79c, b: lion, deco: 'rock', c: '#f7b045', snd: 'roar', trick: '嗷呜——我是森林之王！', tm: 'roar', td: 1.6, ts: 'roar' },
+  { name: '大象', say: '我是大象，长长的鼻子！', food: '苹果', pad: 0xe9d6a6, b: elephant, deco: 'pool', c: '#a7bed3', snd: 'trumpet', trick: '看我用鼻子喷水，哗啦啦！', tm: 'spray', td: 2.2, ts: 'trumpet' },
+  { name: '长颈鹿', say: '我是长颈鹿，脖子长长！', food: '树叶', pad: 0xc4e68e, b: giraffe, deco: 'tree', c: '#f8d24c', snd: 'giggle', trick: '我的脖子伸呀伸，伸得高高的！', tm: 'stretch', td: 2, ts: 'boing' },
+  { name: '大熊猫', say: '我是大熊猫，圆滚滚！', food: '竹子', pad: 0xaadf8c, b: panda, deco: 'bamboo', c: '#4a4b55', snd: 'giggle', trick: '看我翻个跟头，骨碌碌！', tm: 'roll', td: 1.3, ts: 'boing' },
+  { name: '小猴子', say: '吱吱吱，我是小猴子！', food: '香蕉', pad: 0xcbe88e, b: monkey, deco: 'palm', c: '#9a6236', snd: 'monkey', trick: '拍拍手，跳一跳，吱吱吱！', tm: 'clap', td: 1.8, ts: 'monkey' },
+  { name: '小企鹅', say: '我是小企鹅，摇摇摆摆！', food: '小鱼', pad: 0xdaf3ff, b: penguin, deco: 'ice', c: '#2f4370', snd: 'squeak', trick: '肚皮贴地，滑呀滑！', tm: 'slide', td: 2, ts: 'whoosh' },
+  { name: '小白兔', say: '我是小白兔，蹦蹦跳跳！', food: '胡萝卜', pad: 0xbde89e, b: rabbit, deco: 'carrot', c: '#ff9eb5', snd: 'boing', trick: '一二三，跳高高！', tm: 'hop3', td: 1.5, ts: 'boing' },
+  { name: '河马', say: '我是河马，嘴巴大大！', food: '西瓜', pad: 0xe7dba8, b: hippo, deco: 'pond', c: '#b59fdc', snd: 'yawn', trick: '啊——打个大大的哈欠！', tm: 'yawn', td: 2.2, ts: 'yawn' },
+  { name: '小老虎', say: '嗷！我是小老虎，身上有花纹！', food: '牛排', pad: 0xe9d99a, b: tiger, deco: 'log', c: '#ff9a3c', snd: 'roar', trick: '小老虎扑一扑，嗷！', tm: 'pounce', td: 1.3, ts: 'roar' },
+  { name: '斑马', say: '我是斑马，穿着黑白条纹衣！', food: '青草', pad: 0xd3eb9b, b: zebra, deco: 'grass', c: '#55555f', snd: 'neigh', trick: '嗒嗒嗒，斑马跑得快！', tm: 'gallop', td: 1.8, ts: 'neigh' },
+  { name: '袋鼠', say: '我是袋鼠，口袋里有宝宝！', food: '玉米', pad: 0xf0dca8, b: kangaroo, deco: 'bush', c: '#c98b5a', snd: 'boing', trick: '袋鼠宝宝探出头，你好呀！', tm: 'hop3', td: 1.8, ts: 'giggle' },
+  { name: '孔雀', say: '我是孔雀，尾巴好漂亮！', food: '葡萄', pad: 0xc9ecb0, b: peacock, deco: 'flowers', c: '#2f6fd6', snd: 'chirp', trick: '看，孔雀开屏啦！', tm: 'fan', td: 3, ts: 'chime' },
 ];
+const NA = ANIMALS.length;
+// 戳动物时依次做的动作：先表演拿手绝活，再翻跟头、跳三下、扑一扑……
+const MOVES = ['trick', 'jump', 'roll', 'dance', 'hop3', 'spin', 'nod', 'pounce'];
 
 export default function createZoo(ctx) {
   const scene = new THREE.Scene(), fx = new Particles(scene), picks = [], rnd = seeded(11);
@@ -159,16 +269,20 @@ export default function createZoo(ctx) {
     ice: r => { pool(r, -.9, -1.3, 1.1, .8, 0x5fb8f0); part(r, BOX, 0xeaf8ff, [.6, .5, .6], [1.5, .45, -1.2], [0, .4, 0]); part(r, BOX, 0xeaf8ff, [.4, .35, .4], [1.9, .38, -.5], [0, .2, 0]); },
     carrot: r => { for (const [x, z] of [[1.4, -1.4], [1.8, -.9], [1, -1.8]]) { part(r, CONE, 0xff8c2a, [.1, .25, .1], [x, .3, z]); part(r, SPH, 0x5cc84a, [.05, .18, .05], [x, .55, z]); } },
     pond: r => pool(r, 0, -1.2, 1.7, 1.1),
+    log: r => { part(r, CYL, 0xa0703f, [.35, 1.8, .35], [-1.2, .35, -1.4], [0, .5, PI / 2]); for (const s of [-1, 1]) part(r, CYL, 0xe6c08a, [.3, .02, .3], [-1.2 + s * .78, .35, -1.4 - s * .43], [0, .5, PI / 2], flat); },
+    grass: r => { for (const [x, z] of [[1.5, -1.4], [1.9, -.8], [1.1, -1.9], [-1.6, -1.3]]) for (let k = 0; k < 5; k++) { const a = (k - 2) * .3; part(r, CONE, k % 2 ? 0x5cc84a : 0x7bd05a, [.07, .7, .05], [x + Math.sin(a) * .15, .45, z], [0, 0, -a]); } },
+    bush: r => { for (const [x, z, s] of [[1.5, -1.3, .55], [1.9, -.6, .4], [-1.6, -1.4, .5]]) { part(r, SPH, 0x5cbf4a, [s, s * .8, s], [x, .3 + s * .5, z]); part(r, SPH, 0xff6f91, [.06, .06, .06], [x + s * .5, .4 + s * .7, z + s * .5], 0, flat); } },
+    flowers: r => { for (let k = 0; k < 9; k++) { const a = -2.4 + k * .6, x = Math.sin(a) * 2.1, z = Math.cos(a) * 2.1; part(r, CYL, 0x4caf50, [.03, .4, .03], [x, .4, z], 0, flat); part(r, SPH, [0xff6f91, 0xffc93c, 0xb388ff][k % 3], [.13, .08, .13], [x, .62, z], 0, { t: .015 }); } },
   };
 
   /* ---------- 地面、动物 ---------- */
+  const R = 12.8, RD = 18, OUT0 = RD + 2.3;   // 动物场地半径 / 外圈小路半径 / 外圈树木开始的半径
   const ground = part(scene, CYL, 0x8fd16a, [80, 1, 80], [0, -.5, 0], 0, flat); ground.receiveShadow = true; ground.userData.kind = 'ground'; picks.push(ground);
   const plaza = part(scene, CYL, 0xf4e2b6, [5.6, .06, 5.6], [0, .03, 0], 0, flat); plaza.receiveShadow = true; plaza.userData.kind = 'ground'; picks.push(plaza);
-  const road = part(scene, TOR(15.2, .85), 0xe8cf9a, [1, 1, .06], [0, .04, 0], [PI / 2, 0, 0], flat); road.receiveShadow = true; road.userData.kind = 'ground'; picks.push(road);
-  const R = 10.5;
+  const road = part(scene, TOR(RD, .85), 0xe8cf9a, [1, 1, .06], [0, .04, 0], [PI / 2, 0, 0], flat); road.receiveShadow = true; road.userData.kind = 'ground'; picks.push(road);
   const actors = ANIMALS.map((d, i) => {
-    const ang = i / 8 * TAU, dir = new V3(Math.sin(ang), 0, Math.cos(ang));
-    const path = part(scene, BOX, 0xf4e2b6, [1.7, .06, 3], [dir.x * 6.4, .03, dir.z * 6.4], [0, ang, 0], flat); path.receiveShadow = true; path.userData.kind = 'ground'; picks.push(path);
+    const ang = i / NA * TAU, dir = new V3(Math.sin(ang), 0, Math.cos(ang));
+    const path = part(scene, BOX, 0xf4e2b6, [1.7, .06, R - 8.4], [dir.x * (R + 2.6) / 2, .03, dir.z * (R + 2.6) / 2], [0, ang, 0], flat); path.receiveShadow = true; path.userData.kind = 'ground'; picks.push(path);
     const root = grp(scene, dir.x * R, 0, dir.z * R); root.rotation.y = ang; root.userData = { kind: 'actor', i }; picks.push(root);
     const pad = part(root, CYL, d.pad, [3.2, .24, 3.2], [0, .1, 0], 0, { t: .06, shadow: false }); pad.receiveShadow = true;
     fence(root, 3); DECO[d.deco](root);
@@ -184,8 +298,8 @@ export default function createZoo(ctx) {
   let ftnBoost = 0;
 
   // 路灯（夜里亮）
-  const bulbs = [0, 2, 4, 6].map(k => {
-    const a = (k + .5) / 8 * TAU, g = grp(scene, Math.sin(a) * 5, 0, Math.cos(a) * 5); g.userData.kind = 'lamp'; picks.push(g);
+  const bulbs = [0, 3, 6, 9].map(k => {
+    const a = (k + .5) / NA * TAU, g = grp(scene, Math.sin(a) * 5, 0, Math.cos(a) * 5); g.userData.kind = 'lamp'; picks.push(g);
     part(g, CYL, 0x3f7d5a, [.09, 2.6, .09], [0, 1.3, 0]); part(g, CYL, 0x3f7d5a, [.22, .1, .22], [0, .05, 0]);
     const b = part(g, SPH, 0xfff1b8, [.3, .3, .3], [0, 2.75, 0], 0, { t: .03 }); part(g, CONE, 0x3f7d5a, [.32, .22, .32], [0, 3.05, 0]);
     const hit = new THREE.Mesh(SPH, HIT); hit.scale.set(.6, 1.8, .6); hit.position.y = 1.6; g.add(hit);
@@ -193,7 +307,7 @@ export default function createZoo(ctx) {
   });
 
   // 外圈树（只种在两个动物之间的方向上，避开特写镜头）/ 远山 / 小花
-  for (let k = 0; k < 30; k++) { const a = ((k % 8) + .5) / 8 * TAU + (rnd() - .5) * .35, r = 17.5 + rnd() * 11; tree(scene, Math.sin(a) * r, Math.cos(a) * r, .8 + rnd() * .6); }
+  for (let k = 0; k < 36; k++) { const a = ((k % NA) + .5) / NA * TAU + (rnd() - .5) * .25, r = OUT0 + rnd() * 10; tree(scene, Math.sin(a) * r, Math.cos(a) * r, .8 + rnd() * .6); }
   for (let k = 0; k < 14; k++) { const a = k / 14 * TAU + rnd() * .3, r = 55 + rnd() * 10; part(scene, SPH, k % 2 ? 0x7cc46a : 0x8ccf72, [14 + rnd() * 6, 6 + rnd() * 6, 14], [Math.sin(a) * r, 0, Math.cos(a) * r], 0, flat); }
   const PET = [0xff6f91, 0xffc93c, 0xffffff, 0xb388ff, 0x6ec6ff];
   function flowerAt(p, s, big) {
@@ -202,7 +316,7 @@ export default function createZoo(ctx) {
     for (let k = 0; k < 5; k++) { const a = k / 5 * TAU; part(g, SPH, c, [.1, .05, .1], [Math.cos(a) * .11, .42, Math.sin(a) * .11], 0, big ? { t: .015 } : flat); }
     part(g, SPH, 0xffd23f, [.07, .06, .07], [0, .44, 0], 0, flat); g.scale.setScalar(s); return g;
   }
-  for (let k = 0; k < 70; k++) { const a = rnd() * TAU, r = 16.5 + rnd() * 14; flowerAt(new V3(Math.sin(a) * r, 0, Math.cos(a) * r), .9 + rnd() * .5); }
+  for (let k = 0; k < 80; k++) { const a = rnd() * TAU, r = OUT0 - 1 + rnd() * 13; flowerAt(new V3(Math.sin(a) * r, 0, Math.cos(a) * r), .9 + rnd() * .5); }
   const flowers = [], apples = [];
 
   // 高处的云
@@ -253,7 +367,7 @@ export default function createZoo(ctx) {
     part(g, CYL, 0x3b2b2b, [.04, .32, .04], 0, [PI / 2, 0, 0], flat);
     const wings = [-1, 1].map(s => { const w = grp(g); part(w, SPH, col, [.24, .03, .2], [s * .22, 0, .06], 0, { t: .02, shadow: false }); part(w, SPH, col, [.16, .03, .14], [s * .17, 0, -.16], 0, { t: .02, shadow: false }); return w; });
     const hit = new THREE.Mesh(SPH, HIT); hit.scale.setScalar(.8); g.add(hit);
-    const a = rnd() * TAU, r = 15 + rnd() * 9;
+    const a = rnd() * TAU, r = OUT0 + rnd() * 7;
     g.position.set(Math.sin(a) * r, 1.5, Math.cos(a) * r);
     g.userData = { kind: 'butterfly', wings, tgt: g.position.clone(), ph: rnd() * 6, fly: 0 }; picks.push(g); return g;
   });
@@ -264,18 +378,39 @@ export default function createZoo(ctx) {
   starsGeo.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3));
   const stars = new THREE.Points(starsGeo, new THREE.PointsMaterial({ color: 0xfff6c8, size: 1.1, fog: false })); stars.visible = false; scene.add(stars);
   const moon = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: 0xfff3b0, fog: false })); moon.scale.setScalar(4); moon.position.set(-28, 34, -40); moon.visible = false; scene.add(moon);
-  const flies = [...Array(24)].map(() => { const m = new THREE.Mesh(SPH, GLOW(0xd8ff7a)); m.scale.setScalar(.08); m.visible = false; m.raycast = () => {}; const a = rnd() * TAU, r = 14 + rnd() * 10; m.userData = { x: Math.sin(a) * r, z: Math.cos(a) * r, ph: rnd() * 6 }; scene.add(m); return m; });
+  const flies = [...Array(24)].map(() => { const m = new THREE.Mesh(SPH, GLOW(0xd8ff7a)); m.scale.setScalar(.08); m.visible = false; m.raycast = () => {}; const a = rnd() * TAU, r = OUT0 - 1 + rnd() * 9; m.userData = { x: Math.sin(a) * r, z: Math.cos(a) * r, ph: rnd() * 6 }; scene.add(m); return m; });
   let night = false;
 
   const feeder = new Feeder(scene, fx, picks);
   const headPos = an => an.head.getWorldPosition(new V3()).add(new V3(0, .4, 0));
   function sleepy(an) { return night && an.wake <= 0; }
 
+  // 动物园自己的动作（通用的 jump/spin/dance/shake/eat 在 core.js 的 stepActor 里）
+  const DUR = { roll: 1.3, hop3: 1.5, nod: 1.2, pounce: 1.3 };
+  function moveFx(an, dt, T) {
+    const A = an.act, a = an.a; a.rotation.x = 0; a.position.z = 0;
+    if (!A) return;
+    const u = Math.min(1, A.t / A.dur), ty = A.type === 'trick' ? an.tm : A.type;
+    if (ty === 'roll') { a.position.y = an.base + 5 * u * (1 - u); a.rotation.x = ease(u) * TAU; }
+    else if (ty === 'hop3') { a.position.y = an.base + Math.abs(Math.sin(u * PI * 3)) * .9; a.rotation.x = Math.sin(u * PI * 6) * .12; }
+    else if (ty === 'nod') an.head.rotation.x = Math.sin(u * PI * 4) * .35;
+    else if (ty === 'pounce') {   // 先蹲下蓄力，再往前一扑
+      if (u < .3) { const q = 1 - Math.sin(u / .3 * PI / 2) * .18; a.scale.set(1 / Math.sqrt(q), q, 1 / Math.sqrt(q)); }
+      else { const v = (u - .3) / .7; a.position.y = an.base + 3 * v * (1 - v); a.position.z = Math.sin(v * PI) * 1.1; a.rotation.x = -Math.sin(v * PI) * .3; }
+    }
+    else if (ty === 'slide') { const k = Math.min(1, Math.sin(u * PI) * 2.5); a.rotation.x = k * 1.2; a.position.y = an.base + k * .25; a.position.z = Math.sin(u * TAU) * .9; }
+    else if (ty === 'gallop') { a.position.y = an.base + Math.abs(Math.sin(u * PI * 8)) * .22; a.rotation.x = Math.sin(u * PI * 8) * .08; }
+    else if (ty === 'clap') a.position.y = an.base + Math.abs(Math.sin(u * PI * 4)) * .35;
+    else if (ty === 'fan') a.rotation.y = Math.sin(u * TAU) * .35;
+    else if (ty === 'roar') a.rotation.x = -Math.sin(u * PI) * .12;
+    else if (ty === 'spray' && an.spout && u > .25 && u < .9 && Math.random() < dt * 22) fx.burst(an.spout(), Math.random() < .3 ? 'bubble' : 'drop', 2, .9);
+  }
+
   return {
     id: 'zoo', name: '动物园', music: 'zoo', hello: '欢迎来到动物园！点一点小动物吧！',
     scene, fx, picks, actors,
     cam(mode, theta, i, por, pos, look) {
-      if (mode === 'overview') { const r = por ? 31 : 21, h = por ? 21 : 13.5, o = por ? 0 : 1.5; pos.set(Math.sin(theta) * r, h, Math.cos(theta) * r); look.set(Math.sin(theta) * o, 0, Math.cos(theta) * o); }
+      if (mode === 'overview') { const r = por ? 37 : 25, h = por ? 25 : 16, o = por ? 0 : 1.5; pos.set(Math.sin(theta) * r, h, Math.cos(theta) * r); look.set(Math.sin(theta) * o, 0, Math.cos(theta) * o); }
       else { const an = actors[i], p = an.root.position, D = (por ? 7.6 : 5.2) + an.h * .75; pos.copy(p).addScaledVector(an.dir, D); pos.y = an.h * .7 + 1.9; look.copy(p); look.y = an.h * .5; }
     },
     homeTheta: i => actors[i].ang,
@@ -288,8 +423,9 @@ export default function createZoo(ctx) {
     poke(i) {
       const an = actors[i];
       if (sleepy(an)) { an.wake = 3; act(an, 'shake', .8, true); sfx.yawn(); speak('嘘，我要睡觉啦，晚安！'); return; }
-      const moves = ['jump', 'spin', 'dance']; if (!act(an, moves[an.pokes++ % 3], 1.1)) return;
-      sfx[an.snd]?.(); speak(an.say); fx.burst(headPos(an), an.pokes % 2 ? 'heart' : 'note', 7, .6);
+      const mv = MOVES[an.pokes % MOVES.length], tr = mv === 'trick';
+      if (!act(an, mv, tr ? an.td : DUR[mv] || 1.1)) return; an.pokes++;
+      sfx[tr ? an.ts : an.snd]?.(); speak(tr ? an.trick : an.say); fx.burst(headPos(an), tr ? 'star' : an.pokes % 2 ? 'heart' : 'note', tr ? 12 : 7, tr ? 1 : .6);
     },
     onTap({ o, p, kind }) {
       if (kind === 'food') { if (feeder.feed()) sfx.pop(); }
@@ -309,7 +445,7 @@ export default function createZoo(ctx) {
         sfx.pop(); fx.burst(p, 'star', 4, .5);
       }
     },
-    attract() { const an = actors[(Math.random() * 8) | 0]; if (!sleepy(an) && act(an, 'jump')) fx.burst(headPos(an), 'spark', 5, .5); },
+    attract() { const an = actors[(Math.random() * NA) | 0]; if (!sleepy(an) && act(an, 'jump')) fx.burst(headPos(an), 'spark', 5, .5); },
     celebrate() { actors.forEach((an, k) => setTimeout(() => { an.act = null; act(an, 'spin'); }, k * 120)); rbT = 7; rainbow.visible = true; },
     setNight(on) {
       night = on; scene.background = on ? nightSky : daySky; scene.fog.color.set(on ? 0x223066 : 0xcdf1ff);
@@ -321,7 +457,7 @@ export default function createZoo(ctx) {
     update(dt, T, st) {
       for (const an of actors) {
         if (an.wake > 0) { an.wake -= dt; an.sleep = an.wake <= 0 && night; } else an.sleep = night;
-        stepActor(an, dt, T);
+        stepActor(an, dt, T); moveFx(an, dt, T);
         if (an.sleep && (an.zt -= dt) < 0) { an.zt = 2.4 + Math.random(); fx.burst(headPos(an), 'zzz', 1, .3); }
       }
       feeder.update(dt, T, st, {
@@ -366,13 +502,13 @@ export default function createZoo(ctx) {
       }
       // 小火车
       const tb = train.userData; tb.boost = Math.max(0, tb.boost - dt); trainA += dt * (trainV + tb.boost * .08);
-      cars.forEach((c, k) => { const a = trainA - k * .155; c.position.set(Math.sin(a) * 15.2, Math.abs(Math.sin(T * 14 + k)) * .04, Math.cos(a) * 15.2); c.rotation.y = a + PI / 2; });
+      cars.forEach((c, k) => { const a = trainA - k * .131; c.position.set(Math.sin(a) * RD, Math.abs(Math.sin(T * 14 + k)) * .04, Math.cos(a) * RD); c.rotation.y = a + PI / 2; });
       if (tb.boost > 0 && Math.random() < dt * 6) fx.burst(cars[0].localToWorld(new V3(0, 2, .7)), 'puff', 1, .3);
       // 蝴蝶
       for (const b of butterflies) {
         const d = b.userData; d.wings.forEach((w, k) => w.rotation.z = (k ? -1 : 1) * Math.sin(T * (d.fly > 0 ? 40 : 18) + d.ph) * .9);
-        if (d.fly > 0) { d.fly -= dt; b.position.y += dt * 2.5; if (d.fly <= 0) { const a = Math.random() * TAU, r = 15 + Math.random() * 9; d.tgt.set(Math.sin(a) * r, 1.2 + Math.random() * 1.5, Math.cos(a) * r); } }
-        else { if (b.position.distanceTo(d.tgt) < .5) { const a = Math.atan2(b.position.x, b.position.z) + (Math.random() - .5) * .6, r = 15 + Math.random() * 9; d.tgt.set(Math.sin(a) * r, 1.2 + Math.random() * 1.5, Math.cos(a) * r); }
+        if (d.fly > 0) { d.fly -= dt; b.position.y += dt * 2.5; if (d.fly <= 0) { const a = Math.random() * TAU, r = OUT0 + Math.random() * 7; d.tgt.set(Math.sin(a) * r, 1.2 + Math.random() * 1.5, Math.cos(a) * r); } }
+        else { if (b.position.distanceTo(d.tgt) < .5) { const a = Math.atan2(b.position.x, b.position.z) + (Math.random() - .5) * .6, r = OUT0 + Math.random() * 7; d.tgt.set(Math.sin(a) * r, 1.2 + Math.random() * 1.5, Math.cos(a) * r); }
           const v = d.tgt.clone().sub(b.position); const l = v.length(); b.position.addScaledVector(v, Math.min(1, dt * 1.2 / l)); b.position.y += Math.sin(T * 3 + d.ph) * dt * .6; b.rotation.y = Math.atan2(v.x, v.z); }
       }
       if (night) flies.forEach(f => { const d = f.userData; f.position.set(d.x + Math.sin(T * .5 + d.ph) * 1.5, 1.2 + Math.sin(T * .9 + d.ph * 2) * .8, d.z + Math.cos(T * .4 + d.ph) * 1.5); f.scale.setScalar(.06 + Math.abs(Math.sin(T * 2 + d.ph)) * .06); });
