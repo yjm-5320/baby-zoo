@@ -1,6 +1,6 @@
 // 离线缓存：安装时把游戏的全部文件存进手机；之后先用缓存秒开，后台再悄悄取新版本（下次打开生效）
 // 改了游戏文件后，把 VERSION 加 1，手机就会换成新缓存
-const VERSION = 'baby-zoo-v3';
+const VERSION = 'baby-zoo-v4';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'js/main.js', 'js/core.js', 'js/audio.js',

@@ -1,11 +1,11 @@
-// 动物园场景：12 只动物（每只都有拿手绝活）+ 喂食；气球、果树、喷泉、小火车、蝴蝶、小雨云和彩虹、昼夜
+// 动物园场景：13 只动物（每只都有拿手绝活）+ 喂食；气球、果树、喷泉、小火车、蝴蝶、小雨云和彩虹、昼夜
 import { THREE, V3, PI, TAU, M, part, grp, eyes, cheeks, smile, ez, SPH, CYL, CONE, BOX, TOR, GLOW, HIT, flat,
   ease, back, seeded, skyTexture, addLights, Particles, stepActor, act, Feeder } from './core.js';
 import { sfx, speak } from './audio.js';
 
 const TAIL = TOR(.28, .05, PI * 1.4), BAN = TOR(.3, .085, 2.2);
 
-/* ---------- 十二只小动物 ---------- */
+/* ---------- 十三只小动物 ---------- */
 function lion(g) {
   const C = 0xf7b045, D = 0xd5692a, L = 0xffe2a6;
   for (const [x, z] of [[-.32, .42], [.32, .42], [-.32, -.42], [.32, -.42]]) part(g, CYL, C, [.15, .55, .15], [x, .28, z]);
@@ -199,6 +199,28 @@ function peacock(g) {
     } };
 }
 
+function capybara(g) {
+  const C = 0xa87b4f, D = 0x7a5534, N = 0x3a2a22, O = 0xffa033;
+  for (const [x, z] of [[-.32, .45], [.32, .45], [-.32, -.45], [.32, -.45]]) { part(g, CYL, C, [.15, .42, .15], [x, .22, z]); part(g, SPH, D, [.15, .07, .18], [x, .03, z + .04]); }
+  part(g, SPH, C, [.62, .55, .92], [0, .78, 0]);
+  const h = grp(g, 0, 1.22, .78); part(h, SPH, C, [.4, .4, .5]);
+  part(h, SPH, C, [.36, .32, .34], [0, -.06, .36]);   // 方方的大鼻头
+  part(h, SPH, D, [.18, .06, .09], [0, .04, .62], [-.3, 0, 0], flat);
+  for (const s of [-1, 1]) { part(h, SPH, N, [.04, .03, .02], [s * .1, .02, .68], 0, flat); part(h, SPH, D, [.09, .07, .06], [s * .27, .33, -.12]); }
+  smile(h, -.2, .66, N); cheeks(h, .3, -.05, .33);
+  const ey = eyes(h, .24, .16, ez(.4, .4, .5, .24, .16), .055);
+  // 头顶的小橘子：泡温泉时一颠一颠
+  const ora = grp(h, 0, .52, -.02); part(ora, SPH, O, [.17, .15, .17], 0, 0, { t: .015 });
+  part(ora, CYL, 0x5a3b20, [.015, .06, .015], [0, .16, 0], 0, flat); part(ora, SPH, 0x5cc84a, [.08, .025, .05], [.06, .18, 0], [0, 0, -.4]);
+  return { head: h, eyes: ey, h: 1.9, mouth: [0, -.22, .7],
+    extra: (T, a, u) => {
+      const r = a && a.type === 'trick' ? Math.min(1, Math.sin(u * PI) * 2) : 0;
+      if (r > .3) ey.forEach(e => e.scale.y = .12);   // 舒服得眯起眼睛
+      ora.position.y = .52 + Math.abs(Math.sin(T * 6)) * .12 * r; ora.rotation.z = Math.sin(T * 6) * .2 * r;
+      if (r) h.rotation.x = -r * .25;
+    } };
+}
+
 /* ---------- 食物 ---------- */
 const FOODS = {
   鸡腿: g => { part(g, SPH, 0xc8763a, [.3, .24, .24], [.08, 0, 0]); part(g, CYL, 0xfff8ec, [.06, .35, .06], [-.3, 0, 0], [0, 0, PI / 2]); for (const y of [.05, -.05]) part(g, SPH, 0xfff8ec, [.08, .08, .08], [-.48, y, 0]); },
@@ -212,6 +234,7 @@ const FOODS = {
   牛排: g => { part(g, SPH, 0xb5563a, [.36, .1, .26], 0, [0, 0, .2]); part(g, SPH, 0xffe9d6, [.37, .07, .27], [0, -.02, 0], [0, 0, .2], flat); part(g, CYL, 0xfff8ec, [.05, .3, .05], [.38, .08, 0], [0, 0, PI / 2 + .2]); part(g, SPH, 0xfff8ec, [.07, .07, .07], [.54, .11, 0]); },
   青草: g => { for (let k = 0; k < 7; k++) { const a = (k - 3) * .22; part(g, CONE, k % 2 ? 0x5cc84a : 0x7bd05a, [.06, .6, .04], [Math.sin(a) * .25, .05, 0], [0, 0, -a]); } part(g, CYL, 0xd9a35a, [.13, .08, .13], [0, -.2, 0]); },
   玉米: g => { part(g, SPH, 0xffd23f, [.15, .36, .15], 0, 0, { t: .02 }); for (let k = 0; k < 5; k++) for (const s of [-1, 1]) part(g, SPH, 0xffe680, [.04, .04, .02], [s * .07, -.22 + k * .11, .13], 0, flat); for (const s of [-1, 1]) part(g, SPH, 0x6fd35c, [.08, .3, .05], [s * .13, -.12, 0], [0, 0, s * .35]); },
+  橘子: g => { part(g, SPH, 0xffa033, [.3, .27, .3], 0, 0, { t: .02 }); part(g, CYL, 0x7a4b2a, [.025, .1, .025], [0, .3, 0]); part(g, SPH, 0x5cc84a, [.13, .04, .07], [.1, .32, 0], [0, 0, -.4]); },
   葡萄: g => { for (const [x, y] of [[-.15, .15], [0, .17], [.15, .15], [-.08, 0], [.08, 0], [0, -.15], [-.18, -.01], [.18, -.01]]) part(g, SPH, 0x8e5bd6, [.1, .1, .1], [x, y, 0], 0, { t: .015 }); part(g, CYL, 0x7a4b2a, [.02, .14, .02], [0, .32, 0]); part(g, SPH, 0x5cc84a, [.12, .04, .07], [.1, .34, 0], [0, 0, -.4]); },
 };
 
@@ -229,6 +252,7 @@ const ANIMALS = [
   { name: '斑马', say: '我是斑马，穿着黑白条纹衣！', food: '青草', pad: 0xd3eb9b, b: zebra, deco: 'grass', c: '#55555f', snd: 'neigh', trick: '嗒嗒嗒，斑马跑得快！', tm: 'gallop', td: 1.8, ts: 'neigh' },
   { name: '袋鼠', say: '我是袋鼠，口袋里有宝宝！', food: '玉米', pad: 0xf0dca8, b: kangaroo, deco: 'bush', c: '#c98b5a', snd: 'boing', trick: '袋鼠宝宝探出头，你好呀！', tm: 'hop3', td: 1.8, ts: 'giggle' },
   { name: '孔雀', say: '我是孔雀，尾巴好漂亮！', food: '葡萄', pad: 0xc9ecb0, b: peacock, deco: 'flowers', c: '#2f6fd6', snd: 'chirp', trick: '看，孔雀开屏啦！', tm: 'fan', td: 3, ts: 'chime' },
+  { name: '卡皮巴拉', say: '我是卡皮巴拉，慢悠悠，不着急！', food: '橘子', pad: 0xd9e8a0, b: capybara, deco: 'spring', c: '#a87b4f', snd: 'squeak', trick: '头顶小橘子，泡泡温泉，好舒服呀！', tm: 'relax', td: 2.6, ts: 'splash' },
 ];
 const NA = ANIMALS.length;
 // 戳动物时依次做的动作：先表演拿手绝活，再翻跟头、跳三下、扑一扑……
@@ -272,11 +296,12 @@ export default function createZoo(ctx) {
     log: r => { part(r, CYL, 0xa0703f, [.35, 1.8, .35], [-1.2, .35, -1.4], [0, .5, PI / 2]); for (const s of [-1, 1]) part(r, CYL, 0xe6c08a, [.3, .02, .3], [-1.2 + s * .78, .35, -1.4 - s * .43], [0, .5, PI / 2], flat); },
     grass: r => { for (const [x, z] of [[1.5, -1.4], [1.9, -.8], [1.1, -1.9], [-1.6, -1.3]]) for (let k = 0; k < 5; k++) { const a = (k - 2) * .3; part(r, CONE, k % 2 ? 0x5cc84a : 0x7bd05a, [.07, .7, .05], [x + Math.sin(a) * .15, .45, z], [0, 0, -a]); } },
     bush: r => { for (const [x, z, s] of [[1.5, -1.3, .55], [1.9, -.6, .4], [-1.6, -1.4, .5]]) { part(r, SPH, 0x5cbf4a, [s, s * .8, s], [x, .3 + s * .5, z]); part(r, SPH, 0xff6f91, [.06, .06, .06], [x + s * .5, .4 + s * .7, z + s * .5], 0, flat); } },
+    spring: r => { pool(r, 1.3, -1.3, .85, .7, 0x7fd6e0); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; part(r, SPH, 0xbfb3a3, [.2, .15, .18], [1.3 + Math.cos(a) * .95, .25, -1.3 + Math.sin(a) * .8]); } },
     flowers: r => { for (let k = 0; k < 9; k++) { const a = -2.4 + k * .6, x = Math.sin(a) * 2.1, z = Math.cos(a) * 2.1; part(r, CYL, 0x4caf50, [.03, .4, .03], [x, .4, z], 0, flat); part(r, SPH, [0xff6f91, 0xffc93c, 0xb388ff][k % 3], [.13, .08, .13], [x, .62, z], 0, { t: .015 }); } },
   };
 
   /* ---------- 地面、动物 ---------- */
-  const R = 12.8, RD = 18, OUT0 = RD + 2.3;   // 动物场地半径 / 外圈小路半径 / 外圈树木开始的半径
+  const R = 13.9, RD = 19.2, OUT0 = RD + 2.3;   // 动物场地半径 / 外圈小路半径 / 外圈树木开始的半径
   const ground = part(scene, CYL, 0x8fd16a, [80, 1, 80], [0, -.5, 0], 0, flat); ground.receiveShadow = true; ground.userData.kind = 'ground'; picks.push(ground);
   const plaza = part(scene, CYL, 0xf4e2b6, [5.6, .06, 5.6], [0, .03, 0], 0, flat); plaza.receiveShadow = true; plaza.userData.kind = 'ground'; picks.push(plaza);
   const road = part(scene, TOR(RD, .85), 0xe8cf9a, [1, 1, .06], [0, .04, 0], [PI / 2, 0, 0], flat); road.receiveShadow = true; road.userData.kind = 'ground'; picks.push(road);
@@ -298,7 +323,7 @@ export default function createZoo(ctx) {
   let ftnBoost = 0;
 
   // 路灯（夜里亮）
-  const bulbs = [0, 3, 6, 9].map(k => {
+  const bulbs = [0, 3, 6, 10].map(k => {
     const a = (k + .5) / NA * TAU, g = grp(scene, Math.sin(a) * 5, 0, Math.cos(a) * 5); g.userData.kind = 'lamp'; picks.push(g);
     part(g, CYL, 0x3f7d5a, [.09, 2.6, .09], [0, 1.3, 0]); part(g, CYL, 0x3f7d5a, [.22, .1, .22], [0, .05, 0]);
     const b = part(g, SPH, 0xfff1b8, [.3, .3, .3], [0, 2.75, 0], 0, { t: .03 }); part(g, CONE, 0x3f7d5a, [.32, .22, .32], [0, 3.05, 0]);
@@ -402,6 +427,10 @@ export default function createZoo(ctx) {
     else if (ty === 'gallop') { a.position.y = an.base + Math.abs(Math.sin(u * PI * 8)) * .22; a.rotation.x = Math.sin(u * PI * 8) * .08; }
     else if (ty === 'clap') a.position.y = an.base + Math.abs(Math.sin(u * PI * 4)) * .35;
     else if (ty === 'fan') a.rotation.y = Math.sin(u * TAU) * .35;
+    else if (ty === 'relax') {   // 泡温泉：身子往下沉一点，冒泡泡
+      a.position.y = an.base - Math.min(1, Math.sin(u * PI) * 2) * .12;
+      if (Math.random() < dt * 10) fx.burst(an.root.localToWorld(new V3((Math.random() - .5) * 1.6, .9, (Math.random() - .5) * 1.4)), 'bubble', 1, .3);
+    }
     else if (ty === 'roar') a.rotation.x = -Math.sin(u * PI) * .12;
     else if (ty === 'spray' && an.spout && u > .25 && u < .9 && Math.random() < dt * 22) fx.burst(an.spout(), Math.random() < .3 ? 'bubble' : 'drop', 2, .9);
   }
@@ -410,7 +439,7 @@ export default function createZoo(ctx) {
     id: 'zoo', name: '动物园', music: 'zoo', hello: '欢迎来到动物园！点一点小动物吧！',
     scene, fx, picks, actors,
     cam(mode, theta, i, por, pos, look) {
-      if (mode === 'overview') { const r = por ? 37 : 25, h = por ? 25 : 16, o = por ? 0 : 1.5; pos.set(Math.sin(theta) * r, h, Math.cos(theta) * r); look.set(Math.sin(theta) * o, 0, Math.cos(theta) * o); }
+      if (mode === 'overview') { const r = por ? 40 : 27, h = por ? 27 : 17, o = por ? 0 : 1.5; pos.set(Math.sin(theta) * r, h, Math.cos(theta) * r); look.set(Math.sin(theta) * o, 0, Math.cos(theta) * o); }
       else { const an = actors[i], p = an.root.position, D = (por ? 7.6 : 5.2) + an.h * .75; pos.copy(p).addScaledVector(an.dir, D); pos.y = an.h * .7 + 1.9; look.copy(p); look.y = an.h * .5; }
     },
     homeTheta: i => actors[i].ang,
