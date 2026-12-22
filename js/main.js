@@ -17,7 +17,7 @@ function add(create) {
   S.fed = Array(S.actors.length).fill(false); S.theta = .4; scenes.push(S);
 }
 add(createZoo);
-for (const r of await Promise.allSettled([import('./ocean.js'), import('./farm.js'), import('./dino.js'), import('./abc.js')])) {
+for (const r of await Promise.allSettled([import('./ocean.js'), import('./farm.js'), import('./dino.js'), import('./abc.js'), import('./home.js')])) {
   if (r.status === 'fulfilled') { try { add(r.value.default); } catch (e) { console.error(e); } } else console.error(r.reason);
 }
 
@@ -143,7 +143,7 @@ $('#snd').onclick = e => { setMuted(!audio.muted); e.currentTarget.classList.tog
 $('#mus').onclick = e => { setMusic(!audio.musicOn); e.currentTarget.classList.toggle('off', !audio.musicOn); if (audio.musicOn) playMusic(night ? 'night' : S.music); };
 $('#night').onclick = () => {
   night = !night; document.body.classList.toggle('night', night); S.setNight?.(night);
-  playMusic(night ? 'night' : S.music); sfx.chime(); speak(night ? '天黑啦，小动物们睡觉啦，晚安！' : '天亮啦！小动物们起床啦！');
+  playMusic(night ? 'night' : S.music); sfx.chime(); speak(night ? S.sayNight || '天黑啦，小动物们睡觉啦，晚安！' : S.sayDay || '天亮啦！小动物们起床啦！');
 };
 document.addEventListener('visibilitychange', () => suspendAudio(document.hidden));
 

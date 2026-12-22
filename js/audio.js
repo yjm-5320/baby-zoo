@@ -80,6 +80,7 @@ export const sfx = {
   hiccup: () => voiceTone({ f0: 520, f1: 960, dur: .12, type: 'triangle', vol: .22, lp: 2200, q: 3 }),
   laugh: () => { for (let k = 0; k < 8; k++) voiceTone({ f0: 760 - k * 25, f1: 980 - k * 25, dur: .1, type: 'triangle', vol: .17, lp: 2600, q: 2, delay: k * .14 }); },
   shower: () => noise(2.2, .22, 3200, 'highpass'),
+  key: k => { const f = [262, 294, 330, 349, 392, 440, 494, 523][k]; tone(f, f, .7, 'triangle', .28); tone(f * 2, f * 2, .4, 'sine', .08); },   // 小钢琴的一个音（0~7 对应 do 到高音 do）
   squeak: () => tone(1400, 2200, .12, 'triangle', .18),
   hoot: () => { voiceTone({ f0: 380, f1: 360, dur: .3, type: 'sine', vol: .25, lp: 800 }); voiceTone({ f0: 380, f1: 340, dur: .5, type: 'sine', vol: .25, lp: 800, delay: .4 }); },
   ribbit: () => { for (let k = 0; k < 2; k++) voiceTone({ f0: 220, f1: 260, dur: .12, type: 'square', vol: .15, vib: 80, vibRate: 40, lp: 900, delay: k * .2 }); },

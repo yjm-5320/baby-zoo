@@ -78,7 +78,8 @@ body.focus #scenes,body.focus #night,body.focus #mus{opacity:0;pointer-events:no
 #bubble img{width:52px;height:52px;border-radius:50%;border:3px solid var(--c,#ffd23f)}
 #bubble.pop{animation:pop .45s cubic-bezier(.3,1.8,.5,1)}
 @keyframes pop{from{scale:.4}}
-@media (max-width:420px){#bubble{font-size:24px;top:calc(env(safe-area-inset-top) + 70px)}#bubble img{width:42px;height:42px}.nav{width:56px;height:56px;margin-top:-28px}.scn{width:46px;height:46px}#scenes{gap:8px;left:calc(env(safe-area-inset-left) + 10px);transform:none}}
+@media (max-width:420px){#bubble{font-size:24px;top:calc(env(safe-area-inset-top) + 70px)}#bubble img{width:42px;height:42px}.nav{width:56px;height:56px;margin-top:-28px}.scn{width:40px;height:40px;border-width:3px}#scenes{gap:6px;left:calc(env(safe-area-inset-left) + 10px);transform:none}}
+@media (max-width:350px){.scn{width:34px;height:34px}#scenes{gap:4px;left:calc(env(safe-area-inset-left) + 6px)}}
 @media (max-height:500px){#bubble{top:auto;bottom:calc(env(safe-area-inset-bottom) + 24px);font-size:24px}#bubble img{width:42px;height:42px}}
 @media (prefers-reduced-motion:reduce){#loading i,#bubble.pop{animation:none}}
 </style>

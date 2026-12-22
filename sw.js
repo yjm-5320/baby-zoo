@@ -1,10 +1,10 @@
 // 离线缓存：安装时把游戏的全部文件存进手机；之后先用缓存秒开，后台再悄悄取新版本（下次打开生效）
 // 改了游戏文件后，把 VERSION 加 1，手机就会换成新缓存
-const VERSION = 'baby-zoo-v6';
+const VERSION = 'baby-zoo-v7';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'js/main.js', 'js/core.js', 'js/audio.js',
-  'js/zoo.js', 'js/ocean.js', 'js/farm.js', 'js/dino.js', 'js/abc.js',
+  'js/zoo.js', 'js/ocean.js', 'js/farm.js', 'js/dino.js', 'js/abc.js', 'js/home.js', 'js/family.js',
   'vendor/three.module.js', 'vendor/zcool-kuaile.woff2',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
   'voice/mom/ids.json',
